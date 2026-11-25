@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>What a post on this blog can hold · Krishna Mudgal</title>
+  <meta name="description" content="A sample post showing code, maths, figures, notes and tables on this blog.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=IBM+Plex+Mono:wght@400;500;600&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/base.css">
+  <link rel="stylesheet" href="../assets/blog.css">
+</head>
+<body data-slug="how-this-blog-works">
+<script type="text/markdown" id="post-md">
+This is a sample post. It is marked as a draft in `posts.js`, so it only shows up when the site is opened from your own computer. It uses one small topic, causal self-attention, to show each thing a post can contain. Replace it, or delete it once the first real post is up.
+
+## The idea in one line
+
+Each token asks a question (a **query**), every earlier token offers a description of itself (a **key**), and the answer is a weighted average of what those earlier tokens carry (their **values**). Inline maths works like this: the weights for token $t$ are $\alpha_{t,\cdot} = \mathrm{softmax}(q_t K^\top / \sqrt{d_k})$.
+
+Display maths goes on its own lines:
+
+$$
+\mathrm{Attention}(Q, K, V) = \mathrm{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}} + M\right) V,
+\qquad M_{ij} = \begin{cases} 0 & j \le i \\ -\infty & j > i \end{cases}
+$$
+
+> **Note**
+> The mask $M$ is what makes this a *decoder*. Without it, every position could read the answer it is supposed to predict.
+
+## The code
+
+Code blocks get highlighting and a copy button. Name the language after the opening fence.
+
+```python
+import torch
+import torch.nn.functional as F
+
+def causal_attention(q, k, v):
+    # q, k, v: (batch, heads, T, d_head)
+    T, d = q.size(-2), q.size(-1)
+    scores = q @ k.transpose(-2, -1) / d ** 0.5           # (B, H, T, T)
+    mask = torch.triu(torch.ones(T, T, dtype=torch.bool), 1)
+    scores = scores.masked_fill(mask, float("-inf"))
+    return F.softmax(scores, dim=-1) @ v                    # (B, H, T, d_head)
+```
+
+> **Warning**
+> Fill the masked scores with `-inf` *before* the softmax, not zeros after it. Zeroing afterwards leaves rows that no longer sum to one.
+
+## A figure
+
+An image on its own line becomes a figure, and its title becomes the caption.
+
+![A 6 by 6 causal attention grid](img/causal-attention.svg "Fig. 1. Attention weights for the six characters of “the ca”. Everything above the diagonal is masked. The weights are illustrative.")
+
+## A table
+
+| Piece | Shape | Learned? |
+|---|---|---|
+| $W_Q, W_K, W_V$ | $d_{model} \times d_k$ | yes |
+| mask $M$ | $T \times T$ | no |
+| softmax | n/a | no |
+
+### A smaller heading
+
+`###` headings show up indented in the table of contents. The progress bar at the top follows how far you have read.
+
+> **Aside**
+> Asides are for history and context: scaled dot-product attention comes from *Attention Is All You Need* (Vaswani et al., 2017).
+
+---
+
+That's every format. This post's entry in `posts.js` sets `lesson: 'attention'`, which adds the card below linking to the matching part of the 3D transformer.
+</script>
+<script src="posts.js"></script>
+<script src="../assets/post.js"></script>
+</body>
+</html>

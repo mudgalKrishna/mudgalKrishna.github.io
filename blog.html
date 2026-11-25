@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Blog · Krishna Mudgal</title>
+  <meta name="description" content="Long-form notes by Krishna Mudgal: transformers from scratch, paper reproductions, failed runs and the code behind them.">
+  <meta property="og:title" content="Blog · Krishna Mudgal">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='6' y='6' width='52' height='52' fill='%23F3EEE3' stroke='%231E1B18' stroke-width='4'/><text x='32' y='42' font-family='Georgia,serif' font-weight='bold' font-size='26' fill='%231E1B18' text-anchor='middle'>KM</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=IBM+Plex+Mono:wght@400;500;600&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/base.css">
+  <link rel="stylesheet" href="assets/blog.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <div class="paper-grain" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="index.html">Krishna Mudgal</a>
+      <nav class="nav" aria-label="Primary">
+        <a href="index.html#writing">Learn</a>
+        <a href="blog.html" aria-current="page">Blog</a>
+        <a href="index.html#research">Research</a>
+        <a class="optional" href="index.html#projects">Projects</a>
+        <a href="index.html#contact">Contact</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="desk-hero">
+      <div class="desk-intro">
+        <div class="label sec-num">Blog · notes from the bench</div>
+        <h1>Writing</h1>
+        <p class="lede">The long versions. Derivations worked through by hand, paper reproductions with the runs that failed, and the code behind every lesson in the 3D transformer.</p>
+        <div class="hero-links">
+          <a class="chip-link" href="#posts">Read the posts</a>
+          <a class="chip-link" href="index.html#writing">The lessons</a>
+        </div>
+        <div class="desk-stats printed">
+          <div><span class="n" id="st-posts">0</span><span class="k">published</span></div>
+          <div><span class="n" id="st-topics">0</span><span class="k">topics</span></div>
+          <div><span class="n">11</span><span class="k">lessons with code</span></div>
+        </div>
+      </div>
+      <div class="desk-stage" id="desk-stage">
+        <canvas id="desk-canvas" aria-label="Posts laid out as printed sheets on a desk. The same posts are listed below."></canvas>
+        <span class="fig-tag">FIG. 3 · THE DESK</span>
+        <div class="desk-tip" id="desk-tip"></div>
+      </div>
+    </section>
+
+    <section class="blog-list" id="posts">
+      <div class="wrap">
+        <div class="list-bar">
+          <h2>All posts</h2>
+          <div class="filters" id="filters"></div>
+        </div>
+        <div class="list-bar">
+          <span class="label" id="list-count"></span>
+          <input class="search" id="search" type="search" placeholder="Search posts" aria-label="Search posts">
+        </div>
+        <div class="post-index" id="post-index"></div>
+
+        <a class="series-card printed" href="index.html#writing">
+          <div>
+            <span class="label">Series</span>
+            <h3>Build a GPT from the bottom up</h3>
+            <p>Eleven short lessons, one for each part of the 3D transformer on the home page. Every lesson has the tensor shapes and the PyTorch to write it yourself.</p>
+            <div class="swatches" aria-hidden="true">
+              <i style="background:#F1EADB"></i><i style="background:#F2A7B5"></i><i style="background:#F3E27B"></i><i style="background:#C8553D"></i><i style="background:#C9A227"></i><i style="background:#B7CC3A"></i><i style="background:#1E1B18"></i><i style="background:#7B3F61"></i><i style="background:#E8D3A0"></i><i style="background:#FAF6EE"></i><i style="background:#2F7D5B"></i>
+            </div>
+          </div>
+          <span class="chip-link">Open the lessons</span>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>Krishna Mudgal · New Delhi, India</span>
+      <span><a href="index.html">Home</a> · <a href="mailto:mudgalkrishna92@gmail.com">mudgalkrishna92@gmail.com</a></span>
+    </div>
+  </footer>
+
+  <script src="blog/posts.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    const $ = (s, el) => (el || document).querySelector(s);
+    const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // drafts only show when the files are opened locally (or with ?drafts)
+    const LOCAL = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || /[?&]drafts\b/.test(location.search);
+    const POSTS = (window.BLOG_POSTS || []).filter(p => LOCAL || !p.draft);
+    const url = (p) => 'blog/' + p.slug + '.html';
+
+    // =====================================================================
+    // 1. THE LIST: tag filter + search
+    // =====================================================================
+    const tags = [...new Set(POSTS.flatMap(p => p.tags || []))].sort();
+    $('#st-posts').textContent = POSTS.filter(p => !p.draft).length;
+    $('#st-topics').textContent = tags.length;
+    let tag = null, query = '';
+    const m = location.hash.match(/^#tag=(.+)$/);
+    if (m && tags.includes(decodeURIComponent(m[1]))) tag = decodeURIComponent(m[1]);
+
+    function renderFilters() {
+      $('#filters').innerHTML = ['All', ...tags].map(t => {
+        const on = t === 'All' ? !tag : tag === t;
+        return `<button class="filter" type="button" data-tag="${esc(t)}" aria-pressed="${on}">${esc(t)}</button>`;
+      }).join('');
+    }
+    function renderList() {
+      const q = query.trim().toLowerCase();
+      const list = POSTS.filter(p => (!tag || (p.tags || []).includes(tag)) &&
+        (!q || (p.title + ' ' + p.summary + ' ' + (p.tags || []).join(' ')).toLowerCase().includes(q)));
+      $('#list-count').textContent = `${list.length} ${list.length === 1 ? 'post' : 'posts'}${tag ? ' tagged ' + tag : ''}`;
+      $('#post-index').innerHTML = list.length ? list.map(p => `
+        <a class="post-item" href="${url(p)}">
+          <span class="label">${esc(p.date)}</span>
+          <span>
+            <h3>${esc(p.title)}</h3>
+            <p>${esc(p.summary)}</p>
+            <span class="tags">${(p.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</span>
+          </span>
+          <span class="side">
+            ${p.draft ? '<span class="draft-stamp">Draft</span>' : ''}
+            <span class="label">${p.minutes ? p.minutes + ' min read' : 'Read'}</span>
+          </span>
+        </a>`).join('')
+        : `<p class="empty-list">${POSTS.length ? 'Nothing matches that yet.' : 'The first posts are being written. They will appear here, and on the desk above, as they go up.'}</p>`;
+    }
+    $('#filters').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tag]');
+      if (!b) return;
+      tag = b.dataset.tag === 'All' ? null : b.dataset.tag;
+      try { history.replaceState(null, '', tag ? '#tag=' + encodeURIComponent(tag) : location.pathname + location.search); } catch (err) {}
+      renderFilters(); renderList();
+    });
+    $('#search').addEventListener('input', (e) => { query = e.target.value; renderList(); });
+    renderFilters(); renderList();
+
+    // =====================================================================
+    // 2. THE DESK: each post is a printed sheet. Empty slots are drafts.
+    // =====================================================================
+    const Desk = (function () {
+      const INK = '#1E1B18';
+      const PAL = { cream: '#F1EADB', card: '#FAF6EE', rose: '#F2A7B5', sage: '#9DC183', tangerine: '#F28C38', terracotta: '#C8553D',
+        chartreuse: '#B7CC3A', mustard: '#C9A227', lemon: '#F3E27B', seafoam: '#7ED0B2', plum: '#7B3F61', saffron: '#F2B632', table: '#E9E2D3' };
+      const SW = 2.1, SH = 2.97;
+      const SLOTS = [[-2.45, -0.55, -0.12], [0.05, -0.85, 0.06], [2.5, -0.45, 0.16], [-1.25, 1.75, 0.05], [1.35, 1.6, -0.09], [-3.75, 1.95, 0.2], [3.8, 1.9, -0.14]];
+      let renderer, scene, camera, canvas, stage, tip;
+      let visible = true, hover = null;
+      const sheets = [], pickables = [];
+      const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+      const view = { yaw: 0, yawGoal: 0, lastInteract: -10 };
+
+      function wrapText(g, text, maxW) {
+        const out = []; let line = '';
+        text.split(' ').forEach(w => {
+          const t = line ? line + ' ' + w : w;
+          if (g.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t;
+        });
+        if (line) out.push(line);
+        return out;
+      }
+
+      function sheetTexture(p, n, accent) {
+        const c = document.createElement('canvas');
+        c.width = 1024; c.height = Math.round(1024 * SH / SW);
+        const g = c.getContext('2d');
+        const W = c.width, H = c.height, M = 72;
+        g.fillStyle = p ? PAL.card : '#F4EFE4'; g.fillRect(0, 0, W, H);
+        g.strokeStyle = INK; g.lineWidth = 6;
+        if (!p) g.setLineDash([22, 14]);
+        g.strokeRect(28, 28, W - 56, H - 56);
+        g.setLineDash([]);
+        g.fillStyle = INK; g.textBaseline = 'alphabetic';
+        if (p) {
+          g.fillStyle = accent; g.fillRect(28, 28, W - 56, 26);
+          g.fillStyle = INK;
+          g.font = '600 34px "IBM Plex Mono", monospace';
+          g.fillText(`Nº ${String(n).padStart(2, '0')}`, M, 130);
+          g.textAlign = 'right'; g.fillText((p.date || '').toUpperCase(), W - M, 130); g.textAlign = 'left';
+          g.fillRect(M, 156, W - 2 * M, 4);
+          let size = 128;
+          g.font = `700 ${size}px "Fraunces", Georgia, serif`;
+          let lines = wrapText(g, p.title, W - 2 * M);
+          while (lines.length > 4 && size > 72) { size -= 8; g.font = `700 ${size}px "Fraunces", Georgia, serif`; lines = wrapText(g, p.title, W - 2 * M); }
+          lines.slice(0, 5).forEach((l, i) => g.fillText(l, M, 270 + i * size * 1.06));
+          let y = 270 + Math.min(lines.length, 5) * size * 1.06 + 40;
+          g.font = '400 38px "Schibsted Grotesk", system-ui, sans-serif';
+          g.fillStyle = '#4B453E';
+          wrapText(g, p.summary || '', W - 2 * M).slice(0, 5).forEach((l, i) => g.fillText(l, M, y + i * 52));
+          // ruled "body text" below the summary
+          g.fillStyle = 'rgba(30,27,24,0.13)';
+          for (let ry = y + 5 * 52 + 30; ry < H - 210; ry += 34) g.fillRect(M, ry, (W - 2 * M) * (0.6 + 0.4 * ((ry * 7) % 10) / 10), 12);
+          g.fillStyle = INK;
+          g.font = '600 32px "IBM Plex Mono", monospace';
+          let tx = M;
+          (p.tags || []).slice(0, 3).forEach(t => {
+            const w = g.measureText(t).width + 36;
+            g.lineWidth = 4; g.strokeRect(tx, H - 156, w, 58); g.fillText(t, tx + 18, H - 116); tx += w + 16;
+          });
+          if (p.draft) {
+            g.save(); g.translate(W - 250, H - 300); g.rotate(-0.18);
+            g.strokeStyle = PAL.terracotta; g.fillStyle = PAL.terracotta; g.lineWidth = 8;
+            g.strokeRect(-150, -52, 300, 104); g.font = '700 54px "IBM Plex Mono", monospace'; g.textAlign = 'center'; g.fillText('DRAFT', 0, 20);
+            g.restore();
+          }
+        } else {
+          g.font = '600 34px "IBM Plex Mono", monospace';
+          g.fillStyle = 'rgba(30,27,24,0.55)';
+          g.fillText('IN THE DRAFTS', M, 130);
+          g.fillStyle = 'rgba(30,27,24,0.12)';
+          for (let ry = 220; ry < H - 160; ry += 46) g.fillRect(M, ry, (W - 2 * M) * (0.45 + 0.5 * ((ry * 13) % 10) / 10), 16);
+        }
+        const t = new THREE.CanvasTexture(c);
+        t.anisotropy = 8;
+        return t;
+      }
+
+      function phys(color, extra) {
+        return new THREE.MeshPhysicalMaterial(Object.assign({ color, roughness: 0.6, clearcoat: 0.06, clearcoatRoughness: 0.5 }, extra || {}));
+      }
+      function edged(mesh) { mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), new THREE.LineBasicMaterial({ color: INK }))); return mesh; }
+
+      function build() {
+        const board = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: 0.18 }));
+        board.rotation.x = -Math.PI / 2; board.receiveShadow = true;
+        scene.add(board);
+
+        const accents = [PAL.terracotta, PAL.sage, PAL.saffron, PAL.rose, PAL.seafoam, PAL.plum, PAL.chartreuse];
+        const n = Math.min(SLOTS.length, Math.max(5, POSTS.length));
+        for (let i = 0; i < n; i++) {
+          const p = POSTS[i] || null, s = SLOTS[i];
+          const geo = new THREE.BoxGeometry(SW, 0.035, SH);
+          const side = phys(p ? PAL.card : '#EFE8DA');
+          const top = phys('#FFFFFF', { map: sheetTexture(p, i + 1, accents[i % accents.length]), roughness: 0.75 });
+          const m = edged(new THREE.Mesh(geo, [side, side, top, side, side, side]));
+          m.castShadow = true; m.receiveShadow = true;
+          const baseY = 0.02 + i * 0.04;
+          m.position.set(s[0], baseY, s[1]);
+          m.rotation.y = s[2];
+          m.userData = { post: p, baseY, rot: s[2], lift: 0, phase: i * 1.7 };
+          scene.add(m);
+          sheets.push(m);
+          if (p) pickables.push(m);
+        }
+
+        // pencil
+        const pencil = new THREE.Group();
+        const hex = edged(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 3.2, 6), phys(PAL.saffron)));
+        hex.rotation.z = Math.PI / 2; pencil.add(hex);
+        const wood = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.42, 6), phys('#E8D3A0'));
+        wood.rotation.z = -Math.PI / 2; wood.position.x = 1.81; pencil.add(wood);
+        const lead = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.13, 6), phys(INK));
+        lead.rotation.z = -Math.PI / 2; lead.position.x = 2.06; pencil.add(lead);
+        const ferrule = edged(new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.22, 12), phys('#BFB6A6', { metalness: 0.4 })));
+        ferrule.rotation.z = Math.PI / 2; ferrule.position.x = -1.71; pencil.add(ferrule);
+        const eraser = edged(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.24, 12), phys(PAL.rose)));
+        eraser.rotation.z = Math.PI / 2; eraser.position.x = -1.93; pencil.add(eraser);
+        pencil.traverse(o => { if (o.isMesh) o.castShadow = true; });
+        pencil.position.set(1.2, 0.33, 3.15); pencil.rotation.y = 0.32;
+        scene.add(pencil);
+
+        // paperweight: a tiny transformer block
+        const pw = new THREE.Group();
+        [[PAL.rose, 0.32], [PAL.terracotta, 0.42], [PAL.mustard, 0.18], [PAL.chartreuse, 0.42], [PAL.plum, 0.3]].reduce((y, [c, h]) => {
+          const b = edged(new THREE.Mesh(new THREE.BoxGeometry(1.1, h, 0.62), phys(c)));
+          b.position.y = y + h / 2; b.castShadow = true; b.receiveShadow = true; pw.add(b);
+          return y + h + 0.05;
+        }, 0);
+        pw.position.set(-3.9, 0, -2.7); pw.rotation.y = 0.5;
+        scene.add(pw);
+
+        // mug
+        const mug = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.56, 1.25, 40, 1, true), phys(PAL.card, { side: THREE.DoubleSide }));
+        body.position.y = 0.625; body.castShadow = true; mug.add(body);
+        const bottom = new THREE.Mesh(new THREE.CircleGeometry(0.56, 40), phys(PAL.card)); bottom.rotation.x = -Math.PI / 2; bottom.position.y = 0.02; mug.add(bottom);
+        const coffee = new THREE.Mesh(new THREE.CircleGeometry(0.58, 40), phys('#4A3426', { roughness: 0.25, clearcoat: 0.6 }));
+        coffee.rotation.x = -Math.PI / 2; coffee.position.y = 1.08; mug.add(coffee);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.03, 8, 48), phys(INK)); rim.rotation.x = Math.PI / 2; rim.position.y = 1.25; mug.add(rim);
+        const handle = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.07, 10, 24, Math.PI * 1.1), phys(PAL.card));
+        handle.position.set(0.66, 0.64, 0); handle.rotation.z = -Math.PI * 0.55; handle.castShadow = true; mug.add(handle);
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.605, 0.595, 0.14, 40, 1, true), phys(PAL.terracotta));
+        band.position.y = 0.85; mug.add(band);
+        mug.position.set(3.9, 0, -2.8);
+        scene.add(mug);
+      }
+
+      function resize() {
+        const w = stage.clientWidth, h = stage.clientHeight;
+        if (!w || !h) return;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        view.dist = Math.max(16, 15.2 / Math.min(1.2, camera.aspect));
+      }
+
+      function pick(e) {
+        const r = canvas.getBoundingClientRect();
+        ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        ray.setFromCamera(ndc, camera);
+        const hit = ray.intersectObjects(pickables, false)[0];
+        return hit ? hit.object : null;
+      }
+      function bind() {
+        canvas.addEventListener('pointermove', (e) => {
+          const r = canvas.getBoundingClientRect();
+          view.yawGoal = ((e.clientX - r.left) / r.width - 0.5) * 0.22;
+          view.lastInteract = performance.now() / 1000;
+          if (e.pointerType !== 'mouse') return;
+          hover = pick(e);
+          canvas.classList.toggle('hovering', !!hover);
+          if (hover) {
+            const p = hover.userData.post;
+            tip.innerHTML = `<span class="label">${esc(p.date)}${p.minutes ? ' · ' + p.minutes + ' min' : ''}</span>${esc(p.title)}`;
+            tip.style.transform = `translate(${Math.min(e.clientX - r.left + 14, r.width - 270)}px, ${e.clientY - r.top + 16}px)`;
+            tip.classList.add('on');
+          } else tip.classList.remove('on');
+        });
+        canvas.addEventListener('pointerleave', () => { hover = null; tip.classList.remove('on'); canvas.classList.remove('hovering'); });
+        canvas.addEventListener('click', (e) => { const s = pick(e); if (s) location.href = url(s.userData.post); });
+      }
+
+      function frame() {
+        requestAnimationFrame(frame);
+        if (!visible || document.hidden) return;
+        const t = performance.now() / 1000;
+        if (!REDUCED && t - view.lastInteract > 3) view.yawGoal = Math.sin(t * 0.13) * 0.08;
+        view.yaw += (view.yawGoal - view.yaw) * 0.05;
+        const pitch = 0.98, d = view.dist;
+        camera.position.set(Math.sin(view.yaw) * Math.cos(pitch) * d, Math.sin(pitch) * d, Math.cos(view.yaw) * Math.cos(pitch) * d + 0.4);
+        camera.lookAt(0, 0, 0.45);
+        sheets.forEach(s => {
+          const u = s.userData;
+          const goal = s === hover ? 1 : 0;
+          u.lift += (goal - u.lift) * 0.14;
+          const breathe = REDUCED ? 0 : Math.sin(t * 0.9 + u.phase) * 0.012;
+          s.position.y = u.baseY + u.lift * 0.55 + breathe;
+          s.rotation.y = u.rot * (1 - u.lift * 0.6);
+          s.rotation.x = -u.lift * 0.22;
+        });
+        renderer.render(scene, camera);
+      }
+
+      async function init() {
+        stage = $('#desk-stage'); canvas = $('#desk-canvas'); tip = $('#desk-tip');
+        try {
+          renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+          if (!renderer.getContext()) throw new Error('no context');
+        } catch (e) { stage.classList.add('no-webgl'); return; }
+        try { await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setClearColor(0x000000, 0);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.22;
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
+        scene.add(new THREE.HemisphereLight('#FFFDF8', PAL.table, 0.9));
+        const key = new THREE.DirectionalLight('#FFFBF2', 0.9);
+        key.position.set(-7, 16, 9);
+        key.castShadow = true;
+        key.shadow.mapSize.set(2048, 2048);
+        Object.assign(key.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 50 });
+        key.shadow.camera.updateProjectionMatrix();
+        key.shadow.bias = -0.0006;
+        scene.add(key);
+        build();
+        resize();
+        bind();
+        window.addEventListener('resize', resize);
+        new IntersectionObserver((ents) => { visible = ents[0].isIntersecting; }, { threshold: 0.02 }).observe(stage);
+        frame();
+      }
+      return { init };
+    })();
+
+    window.addEventListener('load', () => Desk.init());
+  })();
+  </script>
+</body>
+</html>

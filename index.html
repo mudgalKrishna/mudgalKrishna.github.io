@@ -1,0 +1,3009 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Krishna Mudgal</title>
+  <meta name="description" content="Krishna Mudgal, ML research engineer. Reimplementing recent papers in PyTorch: memory in language models, Transformer merging, agent evaluation. Includes an interactive, clickable transformer with lessons and code.">
+  <meta property="og:title" content="Krishna Mudgal">
+  <meta property="og:description" content="ML research engineer. Memory in language models, Transformer merging, and an interactive transformer you can take apart.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='6' y='6' width='52' height='52' fill='%23F3EEE3' stroke='%231E1B18' stroke-width='4'/><text x='32' y='42' font-family='Georgia,serif' font-weight='bold' font-size='26' fill='%231E1B18' text-anchor='middle'>KM</text></svg>">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=IBM+Plex+Mono:wght@400;500;600&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <link rel="stylesheet" href="assets/base.css">
+  <style>
+
+    /* ---------- Lab (hero) ---------- */
+    .lab {
+      display: grid;
+      grid-template-columns: minmax(340px, 430px) 1fr;
+      min-height: min(calc(100vh - var(--header)), 1020px);
+      min-height: min(calc(100svh - var(--header)), 1020px);
+      border-bottom: 1px solid var(--ink);
+    }
+    .lab-intro {
+      padding: 48px 32px 32px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      border-right: 1px solid var(--ink);
+      background: var(--paper);
+      position: relative;
+      z-index: 2;
+    }
+    .lab-intro h1 {
+      font-family: var(--serif);
+      font-weight: 650;
+      font-size: clamp(44px, 5.2vw, 68px);
+      line-height: 0.98;
+      letter-spacing: -0.025em;
+      margin: 0;
+    }
+    .lede { font-size: 17px; color: var(--ink-2); margin: 0; max-width: 34em; }
+    .paper-note {
+      margin: 0;
+      padding: 12px 14px;
+      border-left: 3px solid var(--accent);
+      background: var(--card);
+      font-size: 14px;
+      color: var(--ink-2);
+    }
+    .paper-note em { color: var(--ink); font-style: italic; font-family: var(--serif); font-size: 15px; }
+    .hero-links { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .readout {
+      margin-top: auto;
+      border: 1px solid var(--ink);
+      background: var(--card);
+      box-shadow: 5px 5px 0 var(--ink);
+      padding: 14px;
+      display: grid;
+      gap: 10px;
+    }
+    .ro-head { display: flex; align-items: center; gap: 8px; }
+    .ro-head .title { font-size: 13px; font-weight: 600; flex: 1; }
+    .live-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--forward);
+      box-shadow: 0 0 0 0 rgba(47,125,91,0.5);
+      animation: pulse 1.8s infinite;
+    }
+    .live-dot.paused { background: var(--ink-3); animation: none; }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(47,125,91,0.45); } 70% { box-shadow: 0 0 0 7px rgba(47,125,91,0); } 100% { box-shadow: 0 0 0 0 rgba(47,125,91,0); } }
+    .ro-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .ro-stats div { display: flex; flex-direction: column; }
+    .ro-stats .v { font-family: var(--mono); font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; }
+    #ro-spark { width: 100%; height: 64px; display: block; background: var(--paper); border: 1px solid var(--line); }
+    .ro-sample p {
+      margin: 2px 0 0;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--ink);
+      min-height: 3em;
+      word-break: break-word;
+    }
+
+    .stage { position: relative; overflow: hidden; min-height: 520px; background: var(--table); }
+    .tip3d {
+      position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none;
+      background: var(--card); border: 1px solid var(--ink); box-shadow: 3px 3px 0 var(--ink);
+      padding: 5px 9px 6px; font-family: var(--serif); font-weight: 600; font-size: 15px;
+      display: flex; flex-direction: column; line-height: 1.2;
+      opacity: 0; transition: opacity 0.12s;
+    }
+    .tip3d .label { font-size: 9.5px; font-weight: 400; }
+    .tip3d.on { opacity: 1; }
+    .dr-color { height: 14px; border-bottom: 1px solid var(--ink); flex-shrink: 0; }
+    #lab-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; }
+    #lab-canvas.dragging { cursor: grabbing; }
+    #lab-canvas.hovering { cursor: pointer; }
+    .labels { position: absolute; inset: 0; pointer-events: none; }
+    .stage-ui {
+      position: absolute;
+      left: 16px; right: 16px; bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 3;
+    }
+    .stage-ui > * { pointer-events: auto; }
+    .legend { display: flex; gap: 14px; font-family: var(--mono); font-size: 11px; color: var(--ink-2); background: var(--card); border: 1px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); padding: 4px 8px; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { width: 9px; height: 9px; border: 1px solid var(--ink); display: inline-block; }
+    .stage-hint {
+      position: absolute;
+      top: 14px; right: 16px;
+      font-size: 12.5px;
+      color: var(--ink-2);
+      background: rgba(243,238,227,0.85);
+      padding: 4px 8px;
+      z-index: 3;
+      max-width: 300px;
+      text-align: right;
+      border: 1px solid var(--ink);
+      box-shadow: 2px 2px 0 var(--ink);
+      background: var(--card);
+      font-family: var(--mono);
+      font-size: 11.5px;
+    }
+    .no-webgl-msg { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; padding: 24px; text-align: center; color: var(--ink-2); }
+    .stage.no-webgl .no-webgl-msg { display: flex; }
+    .stage.no-webgl .stage-ui, .stage.no-webgl .stage-hint { display: none; }
+
+    .lab > * { min-width: 0; }
+    @media (max-width: 900px) {
+      .lab { grid-template-columns: minmax(0, 1fr); }
+      .lab-intro { border-right: none; border-bottom: 1px solid var(--ink); padding: 32px 16px 24px; }
+      .stage { height: 78vh; height: 78svh; min-height: 480px; }
+      .stage-hint { left: 16px; right: auto; text-align: left; }
+    }
+    @media (max-width: 640px) {
+      .legend { font-size: 10px; gap: 8px; }
+    }
+
+    /* ---------- Sections ---------- */
+    section.block { padding: 96px 0; border-bottom: 1px solid var(--line); }
+    @media (max-width: 640px) { section.block { padding: 64px 0; } }
+    .sec-head {
+      display: grid;
+      grid-template-columns: 200px 1fr;
+      gap: 24px;
+      margin-bottom: 44px;
+      align-items: baseline;
+    }
+    .sec-head h2 {
+      font-family: var(--serif);
+      font-weight: 600;
+      font-size: clamp(32px, 4vw, 46px);
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      margin: 0 0 10px;
+    }
+    .sec-head p { margin: 0; color: var(--ink-2); max-width: 40em; }
+    @media (max-width: 760px) { .sec-head { grid-template-columns: 1fr; gap: 8px; } }
+
+    /* Lessons grid */
+    .series-title { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+    .series-title h3 { font-family: var(--serif); font-size: 22px; font-weight: 600; margin: 0; }
+    .lesson-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      border-top: 1px solid var(--ink);
+      border-left: 1px solid var(--ink);
+    }
+    .lesson-card {
+      text-align: left;
+      background: var(--paper);
+      border: none;
+      border-right: 1px solid var(--ink);
+      border-bottom: 1px solid var(--ink);
+      padding: 18px 18px 20px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 168px;
+      transition: background 0.15s;
+      position: relative;
+    }
+    .lesson-card:hover { background: var(--card); box-shadow: inset 0 5px 0 var(--sw, var(--ink)); }
+    .lesson-card .top { display: flex; justify-content: space-between; align-items: center; }
+    .lesson-card .sw { width: 14px; height: 14px; border: 1px solid var(--ink); }
+    .lesson-card h4 { font-family: var(--serif); font-size: 21px; font-weight: 600; margin: 6px 0 0; line-height: 1.15; }
+    .lesson-card p { margin: 0; font-size: 14px; color: var(--ink-2); }
+    .lesson-card .shape { margin-top: auto; padding-top: 10px; font-family: var(--mono); font-size: 11.5px; color: var(--ink-3); }
+    .posts { margin-top: 56px; }
+    .post-row {
+      display: grid;
+      grid-template-columns: 120px 1fr auto;
+      gap: 20px;
+      padding: 18px 0;
+      border-top: 1px solid var(--line);
+      text-decoration: none;
+      align-items: baseline;
+    }
+    .post-row:hover h4 { text-decoration: underline; text-underline-offset: 4px; }
+    .post-row h4 { margin: 0; font-family: var(--serif); font-size: 20px; font-weight: 600; }
+    .post-row p { margin: 4px 0 0; color: var(--ink-2); font-size: 14.5px; }
+    @media (max-width: 640px) { .post-row { grid-template-columns: 1fr; gap: 4px; } }
+
+    /* Research */
+    .paper {
+      display: grid;
+      grid-template-columns: 200px 1fr;
+      gap: 24px;
+      padding: 32px 0;
+      border-top: 1px solid var(--ink);
+    }
+    .paper .meta { display: flex; flex-direction: column; gap: 6px; }
+    .venue-badge {
+      align-self: flex-start;
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 3px 7px;
+      background: var(--ink);
+      color: var(--card);
+    }
+    .paper h3 { font-family: var(--serif); font-size: clamp(22px, 2.4vw, 28px); font-weight: 600; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; }
+    .authors { font-size: 14px; color: var(--ink-2); margin: 0 0 14px; }
+    .authors b { color: var(--ink); font-weight: 600; }
+    .paper .body p { margin: 0 0 12px; max-width: 46em; }
+    .links-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    @media (max-width: 760px) { .paper { grid-template-columns: 1fr; gap: 10px; } }
+
+    /* ---------- Section furniture ---------- */
+    .sec-num { display: inline-flex; align-items: center; gap: 8px; }
+    .sec-num b {
+      font-family: var(--mono); font-weight: 600; font-size: 11px; letter-spacing: 0.04em;
+      background: var(--ink); color: var(--card); padding: 2px 6px;
+    }
+    .printed {
+      border: 1px solid var(--ink);
+      background: var(--card);
+      box-shadow: 5px 5px 0 var(--ink);
+    }
+
+    /* From the blog */
+    .from-blog { margin-top: 64px; }
+    .blog-empty {
+      display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center;
+      padding: 18px 20px; text-decoration: none;
+    }
+    .blog-empty .stack-ico { width: 46px; height: 46px; position: relative; }
+    .blog-empty .stack-ico i { position: absolute; inset: 0; border: 1px solid var(--ink); background: var(--card); }
+    .blog-empty .stack-ico i:nth-child(1) { transform: translate(8px, -6px) rotate(6deg); background: var(--paper-2); }
+    .blog-empty .stack-ico i:nth-child(2) { transform: translate(4px, -3px) rotate(3deg); }
+    .blog-empty h4 { margin: 0; font-family: var(--serif); font-size: 20px; font-weight: 600; }
+    .blog-empty p { margin: 2px 0 0; color: var(--ink-2); font-size: 14.5px; }
+    @media (max-width: 640px) { .blog-empty { grid-template-columns: 1fr; } .blog-empty .stack-ico { display: none; } }
+
+    /* ---------- Research: loss landscape ---------- */
+    .landscape {
+      margin: 26px 0 10px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    }
+    .ls-stage {
+      position: relative; min-height: 400px; background: var(--table);
+      border-right: 1px solid var(--ink); overflow: hidden;
+    }
+    #ls-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: pan-y; }
+    #ls-canvas.dragging { cursor: grabbing; }
+    .ls-stage .fig-tag {
+      position: absolute; left: 12px; top: 12px; z-index: 2;
+      font-family: var(--mono); font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em;
+      background: var(--ink); color: var(--card); padding: 3px 7px;
+    }
+    .ls-stage .drag-tag {
+      position: absolute; right: 12px; bottom: 12px; z-index: 2;
+      font-family: var(--mono); font-size: 10.5px; color: var(--ink-2);
+      background: var(--card); border: 1px solid var(--ink); padding: 2px 6px;
+    }
+    .ls-stage.no-webgl canvas, .ls-stage.no-webgl .drag-tag { display: none; }
+    .ls-stage.no-webgl::after {
+      content: "3D view needs WebGL. The profile on the right shows the same curve.";
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      padding: 24px; text-align: center; color: var(--ink-2); font-size: 14px;
+    }
+    .ls-side { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+    .ls-side .state { font-family: var(--mono); font-size: 12px; font-weight: 600; min-height: 1.6em; }
+    .ls-side .head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    #ls-profile { width: 100%; height: 130px; display: block; background: var(--paper); border: 1px solid var(--line-2); }
+    .gauge { display: grid; gap: 6px; }
+    .gauge .track { height: 16px; border: 1px solid var(--ink); background: var(--paper); position: relative; }
+    .gauge .fill { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-right: 1px solid var(--ink); transition: background 0.4s; }
+    .gauge .row { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; color: var(--ink-3); gap: 8px; }
+    .gauge .row b { color: var(--ink); font-weight: 600; }
+    .ls-figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--ink); margin: auto -18px -18px; }
+    .ls-figs div { padding: 12px 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+    .ls-figs div + div { border-left: 1px solid var(--ink); }
+    .ls-figs .n { font-family: var(--serif); font-size: 22px; font-weight: 600; line-height: 1.05; letter-spacing: -0.01em; }
+    .ls-figs .k { font-size: 11.5px; color: var(--ink-3); line-height: 1.3; }
+    .toggle {
+      font-family: var(--mono); font-size: 12px; padding: 5px 10px;
+      border: 1px solid var(--ink); background: var(--paper); cursor: pointer;
+      box-shadow: 2px 2px 0 var(--ink);
+    }
+    .toggle:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--ink); }
+    .toggle[aria-pressed="true"] { background: var(--ink); color: var(--card); }
+    @media (max-width: 900px) {
+      .landscape { grid-template-columns: minmax(0, 1fr); }
+      .ls-stage { border-right: none; border-bottom: 1px solid var(--ink); min-height: 320px; height: 58vw; }
+    }
+
+    /* Stress tests (second paper) */
+    .stress { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 22px 0 6px; }
+    .stress > div { padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+    .stress > div + div { border-left: 1px solid var(--ink); }
+    .stress svg { width: 100%; height: 64px; display: block; }
+    .stress h5 { margin: 0; font-family: var(--serif); font-size: 16px; font-weight: 600; line-height: 1.2; }
+    .stress p { margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.45; }
+    .stress-foot { font-family: var(--mono); font-size: 11px; color: var(--ink-3); margin-top: 8px; }
+    @media (max-width: 900px) {
+      .stress { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stress > div:nth-child(3) { border-left: none; }
+      .stress > div:nth-child(n+3) { border-top: 1px solid var(--ink); }
+    }
+
+    /* ---------- Projects: a pile of printed plates on the table ---------- */
+    #projects { background: var(--table); border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); box-shadow: inset 0 40px 50px -40px rgba(30, 27, 24, 0.45), inset 0 -40px 50px -40px rgba(30, 27, 24, 0.45); }
+    #projects .sec-head h2 { font-size: clamp(44px, 6.4vw, 92px); line-height: 0.95; letter-spacing: -0.035em; }
+    .plates { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px; padding-bottom: 8vh; }
+    .plate-head > div, .plate-text, .plate-art { min-width: 0; }
+    .project {
+      --rot: 0deg; --cover: 0;
+      position: sticky; top: calc(var(--header) + 22px);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+      grid-template-areas: "head head" "text art";
+      column-gap: 40px; row-gap: 22px;
+      padding: 30px 34px 34px;
+      background: var(--card);
+      border: 1px solid var(--ink);
+      box-shadow: 9px 9px 0 var(--ink), 0 30px 60px -30px rgba(30, 27, 24, 0.55);
+      transform-origin: 50% 0;
+      transform: rotate(calc(var(--rot) * (1 - var(--cover)))) scale(calc(1 - var(--cover) * 0.06)) translateY(calc(var(--cover) * -14px));
+      filter: brightness(calc(1 - var(--cover) * 0.18));
+      align-items: start;
+    }
+    .project:nth-child(4n+1) { --rot: -0.7deg; }
+    .project:nth-child(4n+2) { --rot: 0.6deg; }
+    .project:nth-child(4n+3) { --rot: -0.35deg; }
+    .project:nth-child(4n) { --rot: 0.85deg; }
+    .project.unstuck { position: relative; top: auto; }
+    .project::before {
+      content: ""; position: absolute; top: -13px; left: 50%; width: 120px; height: 26px; margin-left: -60px;
+      background: rgba(234, 227, 213, 0.82); border: 1px solid var(--line-2); transform: rotate(calc(var(--rot) * -3));
+    }
+    .plate-head { grid-area: head; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; border-bottom: 3px solid var(--ink); padding-bottom: 14px; }
+    .project h3 { font-family: var(--serif); font-size: clamp(40px, 7.6vw, 96px); font-weight: 600; margin: 0; letter-spacing: -0.035em; overflow-wrap: anywhere; text-wrap: balance; line-height: 0.92; font-variation-settings: "opsz" 144; }
+    .project .sub { font-family: var(--serif); font-style: italic; font-size: clamp(17px, 1.6vw, 21px); color: var(--ink-2); margin: 10px 0 0; max-width: 34ch; line-height: 1.3; }
+    .plate-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; flex: none; }
+    .project .yr { font-family: var(--serif); font-size: clamp(28px, 3vw, 40px); font-weight: 600; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .stamp {
+      font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--accent); border: 2px solid var(--accent); padding: 5px 9px; transform: rotate(-4deg);
+      box-shadow: inset 0 0 0 2px var(--card), inset 0 0 0 3px var(--accent); background: var(--card);
+    }
+    .plate-text { grid-area: text; }
+    .project .plate-text > p { margin: 0 0 12px; max-width: 62ch; }
+    .project .tags { margin-top: 14px; }
+    .plate-art { grid-area: art; }
+    .plate-art .viz { box-shadow: 6px 6px 0 var(--ink); }
+    @media (max-width: 1000px) {
+      .project { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "art" "text"; padding: 24px 20px 26px; position: relative; top: auto; }
+      .plate-head { flex-direction: column; align-items: flex-start; }
+      .plate-meta { flex-direction: row; align-items: center; }
+    }
+    @media (prefers-reduced-motion: reduce) { .project { transform: none; filter: none; } }
+    .figures { display: flex; gap: 0; flex-wrap: wrap; margin: 16px 0 4px; border: 1px solid var(--ink); background: var(--card); width: fit-content; max-width: 100%; }
+    .figure { display: flex; flex-direction: column; padding: 10px 14px; }
+    .figure + .figure { border-left: 1px solid var(--ink); }
+    .figure .n { font-family: var(--serif); font-size: 26px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+    .figure .k { font-size: 12px; color: var(--ink-3); margin-top: 4px; }
+    .viz { position: relative; }
+    .viz-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--ink); background: var(--paper-2); flex-wrap: wrap; }
+    .viz-head .label { color: var(--ink-2); }
+    .viz-body { padding: 10px; }
+    .viz-body svg { width: 100%; height: auto; display: block; overflow: visible; }
+    .viz-cap { padding: 10px 12px 12px; border-top: 1px solid var(--line-2); font-size: 13px; color: var(--ink-2); line-height: 1.45; min-height: 3.6em; }
+    .seg { display: inline-flex; border: 1px solid var(--ink); }
+    .seg button { font-family: var(--mono); font-size: 11px; font-weight: 600; padding: 3px 9px; border: none; background: var(--card); cursor: pointer; }
+    .seg button + button { border-left: 1px solid var(--ink); }
+    .seg button[aria-pressed="true"] { background: var(--ink); color: var(--card); }
+    .vz text { font-family: var(--mono); font-size: 9px; fill: var(--ink); }
+    .vz .t-serif { font-family: var(--serif); font-weight: 700; font-size: 12px; }
+    .vz .t-dim { fill: var(--ink-3); }
+    .vz .ln { fill: none; stroke: var(--ink); stroke-width: 1.4; }
+    .vz .ln-d { fill: none; stroke: var(--ink); stroke-width: 1; stroke-dasharray: 3 3; }
+    .vz .ln-r { fill: none; stroke: var(--accent); stroke-width: 1.4; stroke-dasharray: 4 3; }
+    .vz .draw { stroke-dasharray: var(--len, 300); stroke-dashoffset: var(--len, 300); transition: stroke-dashoffset 1.2s cubic-bezier(.4,0,.2,1); }
+    .in .vz .draw, .vz.in .draw { stroke-dashoffset: 0; }
+    .vz .pop { opacity: 0; transform: translateY(4px); transition: opacity 0.4s, transform 0.4s; transform-box: fill-box; }
+    .in .vz .pop { opacity: 1; transform: none; }
+    .viz-body svg.vz-variant:not(.on) { display: none; }
+    @keyframes kmer { 0% { transform: translateX(0); } 100% { transform: translateX(var(--run, 200px)); } }
+    @keyframes nod { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(var(--sw, 8deg)); } }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+    .vz .kmer-win { animation: kmer 5s steps(14) infinite; }
+    .vz .arm-a { transform-box: view-box; animation: nod 3.2s ease-in-out infinite; }
+    .vz .arm-b { transform-box: view-box; animation: nod 3.2s ease-in-out infinite reverse; }
+    .vz .rec { animation: blink 1.4s infinite; }
+    @media (max-width: 1000px) {
+      .project { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+      .project .yr { flex-direction: row; align-items: baseline; gap: 10px; }
+      .project .yr b { font-size: 24px; }
+    }
+
+    /* ---------- Highlights: timeline ---------- */
+    .timeline { position: relative; display: grid; gap: 30px; padding: 6px 0; }
+    .timeline::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--ink); }
+    .tl-item { display: grid; grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr); align-items: center; }
+    .tl-item .hl { grid-column: 1; }
+    .tl-item:nth-child(even) .hl { grid-column: 3; }
+    .tl-item .pin { grid-column: 2; grid-row: 1; justify-self: center; position: relative; z-index: 1; }
+    .tl-item .pin span {
+      display: block; font-family: var(--mono); font-weight: 600; font-size: 12px;
+      background: var(--accent); color: var(--card); border: 1px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); padding: 4px 8px;
+    }
+    .tl-item .hl::after {
+      content: ""; position: absolute; top: 50%; width: 28px; border-top: 1px dashed var(--ink);
+    }
+    .tl-item:nth-child(odd) .hl::after { right: -30px; }
+    .tl-item:nth-child(even) .hl::after { left: -30px; }
+    .hl { position: relative; display: flex; flex-direction: column; }
+    .hl figure { margin: 0; aspect-ratio: 16 / 9; overflow: hidden; border-bottom: 1px solid var(--ink); background: var(--paper-2); }
+    .hl figure img { width: 100%; height: 100%; object-fit: cover; }
+    .hl.tall figure { aspect-ratio: 4 / 5; }
+    .hl.tall figure img { object-position: top; }
+    .viz-body img { width: 100%; height: auto; display: block; }
+    .hl .in-hl { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .hl .kind { align-self: flex-start; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid var(--ink); padding: 1px 6px; background: var(--paper); }
+    .hl h4 { margin: 2px 0 0; font-family: var(--serif); font-size: 21px; font-weight: 600; line-height: 1.2; }
+    .hl p { margin: 0; font-size: 14.5px; color: var(--ink-2); }
+    .hl a.more { margin-top: 6px; font-size: 13px; font-weight: 500; }
+    @media (max-width: 760px) {
+      .timeline::before { left: 14px; }
+      .tl-item { grid-template-columns: 30px minmax(0, 1fr); row-gap: 8px; }
+      .tl-item .pin { grid-column: 1 / 3; justify-self: start; }
+      .tl-item .hl, .tl-item:nth-child(even) .hl { grid-column: 2; }
+      .tl-item .hl::after { display: none; }
+    }
+
+    /* ---------- About: model card + skill stack ---------- */
+    .about-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 48px; align-items: start; }
+    .about-grid p.big { font-family: var(--serif); font-size: clamp(20px, 2.2vw, 25px); line-height: 1.45; margin: 0 0 18px; letter-spacing: -0.005em; }
+    .about-grid p { color: var(--ink-2); }
+    .mcard-top { padding: 14px 16px 12px; border-bottom: 1px solid var(--ink); display: grid; gap: 8px; }
+    .mcard-top .row { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+    .mcard-top .repo { font-family: var(--mono); font-size: 14px; font-weight: 600; word-break: break-all; }
+    .mcard-top .repo span { color: var(--ink-3); font-weight: 400; }
+    .mcard-top .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .mcard-top .chips span { font-family: var(--mono); font-size: 10.5px; padding: 1px 6px; border: 1px solid var(--line-2); background: var(--paper); }
+    .facts { display: grid; }
+    .fact { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 14px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+    .fact:last-child { border-bottom: none; }
+    .fact .k { font-family: var(--mono); font-size: 11.5px; color: var(--ink-3); padding-top: 2px; }
+    .fact .v { font-size: 15px; }
+    .fact .v small { display: block; color: var(--ink-3); font-size: 13px; }
+    .mcard-foot { border-top: 1px solid var(--ink); padding: 10px 16px; font-family: var(--mono); font-size: 11px; color: var(--ink-3); background: var(--paper-2); }
+
+    .stack-wrap { margin-top: 72px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: center; }
+    .stack-head { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+    .stack-head h3 { font-family: var(--serif); font-size: 26px; font-weight: 600; margin: 0; }
+    .stack3d { height: 420px; perspective: 1400px; display: flex; align-items: center; justify-content: center; }
+    .stack-inner { position: relative; width: 300px; height: 330px; transform-style: preserve-3d; transform: rotateX(-24deg) rotateY(-34deg); }
+    .layer {
+      --w: 300px; --h: 52px; --d: 120px;
+      position: absolute; left: 0; width: var(--w); height: var(--h);
+      transform-style: preserve-3d; border: none; padding: 0; background: none; cursor: pointer;
+      transform: var(--base);
+      transition: transform 0.45s cubic-bezier(.2,.7,.2,1);
+    }
+    .layer .f { position: absolute; border: 1px solid var(--ink); display: flex; align-items: center; justify-content: space-between; padding: 0 14px; backface-visibility: hidden; }
+    .layer .front { width: var(--w); height: var(--h); left: 0; top: 0; transform: translateZ(calc(var(--d) / 2)); background: var(--c); }
+    .layer .top { width: var(--w); height: var(--d); left: 0; top: calc((var(--h) - var(--d)) / 2); transform: rotateX(90deg) translateZ(calc(var(--h) / 2)); background: var(--c); filter: brightness(1.08); }
+    .layer .side { width: var(--d); height: var(--h); left: calc((var(--w) - var(--d)) / 2); top: 0; transform: rotateY(90deg) translateZ(calc(var(--w) / 2)); background: var(--c); filter: brightness(0.82); }
+    .layer .front b { font-family: var(--serif); font-size: 21px; font-weight: 700; color: var(--ink); }
+    .layer .front i { font-style: normal; font-family: var(--mono); font-size: 11px; font-weight: 600; color: var(--ink); opacity: 0.8; }
+    .layer:focus-visible { outline: none; }
+    .layer:focus-visible .front { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .layer.on { transform: var(--base) translateX(46px) translateZ(14px); }
+    .layer:not(.on):hover { transform: var(--base) translateX(12px); }
+    .stack-shadow { position: absolute; left: 10px; width: 300px; height: 120px; bottom: -60px; background: rgba(30,27,24,0.16); transform: rotateX(90deg) translateZ(-60px); filter: blur(6px); }
+    .stack-panel { padding: 22px 22px 24px; min-height: 230px; }
+    .stack-panel .label { display: block; margin-bottom: 4px; }
+    .stack-panel h4 { font-family: var(--serif); font-size: 32px; font-weight: 600; margin: 0 0 14px; letter-spacing: -0.015em; }
+    .stack-panel .tags { gap: 8px; }
+    .stack-panel .tag { font-size: 12.5px; padding: 4px 9px; border-color: var(--ink); box-shadow: 2px 2px 0 var(--ink); }
+    .stack-keys { display: flex; gap: 6px; margin-top: 18px; font-family: var(--mono); font-size: 11px; color: var(--ink-3); }
+    @media (max-width: 900px) {
+      .about-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+      .stack-wrap { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+      .stack3d { height: 340px; }
+      .stack-inner { transform: rotateX(-24deg) rotateY(-34deg) scale(0.82); }
+    }
+
+    /* ---------- Motion: cards placed on the table ---------- */
+    .reveal { opacity: 0; transform: translateY(16px); transition: opacity 0.6s cubic-bezier(.2,.7,.2,1), transform 0.6s cubic-bezier(.2,.7,.2,1); }
+    .reveal.in { opacity: 1; transform: none; }
+    .tilt { transition: transform 0.25s cubic-bezier(.2,.7,.2,1), box-shadow 0.25s; will-change: transform; }
+    @media (prefers-reduced-motion: reduce) {
+      .reveal { opacity: 1; transform: none; }
+      .vz .draw { stroke-dashoffset: 0; }
+      .vz .pop { opacity: 1; transform: none; }
+    }
+
+    /* Contact */
+    .contact { padding: 110px 0 96px; }
+    .contact h2 { font-family: var(--serif); font-size: clamp(36px, 6vw, 72px); font-weight: 600; letter-spacing: -0.03em; line-height: 1.02; margin: 0 0 18px; max-width: 14em; }
+    .contact p { color: var(--ink-2); max-width: 36em; margin: 0 0 28px; font-size: 17px; }
+    .mail {
+      font-family: var(--serif);
+      font-size: clamp(22px, 3vw, 34px);
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 6px;
+      word-break: break-all;
+    }
+    .contact .hero-links { margin-top: 26px; }
+
+
+    /* ---------- Lesson drawer ---------- */
+    .scrim { position: fixed; inset: 0; background: rgba(30,27,24,0.14); opacity: 0; pointer-events: none; transition: opacity 0.25s; z-index: 60; }
+    .scrim.open { opacity: 1; pointer-events: auto; }
+    .drawer {
+      position: fixed;
+      top: 0; right: 0; bottom: 0;
+      width: min(560px, 100vw);
+      background: var(--card);
+      border-left: 1px solid var(--ink);
+      box-shadow: -6px 0 0 var(--ink);
+      z-index: 70;
+      transform: translateX(102%);
+      transition: transform 0.38s cubic-bezier(.2,.7,.2,1), visibility 0s linear 0.38s;
+      display: flex;
+      flex-direction: column;
+      visibility: hidden;
+    }
+    .drawer.open { transform: translateX(0); visibility: visible; transition: transform 0.38s cubic-bezier(.2,.7,.2,1), visibility 0s; }
+    @media (min-width: 900px) { .scrim { display: none; } }
+    .dr-bar { display: flex; align-items: center; justify-content: space-between; padding: 0 20px; height: var(--header); border-bottom: 1px solid var(--ink); flex-shrink: 0; }
+    .dr-bar .sw { width: 12px; height: 12px; border: 1px solid var(--ink); display: inline-block; margin-right: 8px; vertical-align: -1px; }
+    .close-btn { border: 1px solid var(--ink); background: var(--paper); width: 32px; height: 32px; cursor: pointer; font-size: 16px; line-height: 1; }
+    .dr-body { overflow-y: auto; overscroll-behavior: contain; padding: 28px 24px 40px; flex: 1; }
+    .dr-body h2 { font-family: var(--serif); font-size: 34px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.08; margin: 4px 0 6px; }
+    .dr-body .kicker { color: var(--ink-3); margin: 0 0 16px; }
+    .dr-body .shape-chip { display: inline-block; font-family: var(--mono); font-size: 12px; padding: 4px 8px; background: var(--paper); border: 1px solid var(--line-2); margin-bottom: 18px; }
+    .dr-body p { margin: 0 0 14px; }
+    .dr-body code { font-family: var(--mono); font-size: 0.88em; background: var(--paper); padding: 1px 4px; border: 1px solid var(--line); }
+    .dr-body pre code { background: none; border: none; padding: 0; font-size: inherit; }
+    .demo-note { border-left: 3px solid var(--forward); padding: 10px 12px; background: var(--paper); font-size: 14.5px; margin: 20px 0; }
+    .demo-note .label { display: block; margin-bottom: 2px; color: var(--forward); }
+    .demo-note button { margin-top: 6px; }
+    .code-wrap { margin: 22px 0 8px; border: 1px solid var(--ink); }
+    .code-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: var(--paper-2); border-bottom: 1px solid var(--ink); }
+    .read-more { margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink-3); }
+    .read-more a { color: var(--ink); font-weight: 600; }
+    .dr-nav { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--ink); flex-shrink: 0; }
+    .dr-nav button { background: var(--paper); border: none; padding: 14px 18px; text-align: left; cursor: pointer; font-size: 14px; }
+    .dr-nav button + button { border-left: 1px solid var(--ink); text-align: right; }
+    .dr-nav button:hover { background: var(--paper-2); }
+    .dr-nav button:disabled { opacity: 0.35; cursor: default; }
+    .dr-nav .label { display: block; }
+
+  </style>
+</head>
+<body>
+  <div class="paper-grain" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="#top">Krishna Mudgal</a>
+      <nav class="nav" aria-label="Primary">
+        <a href="#writing">Learn</a>
+        <a href="blog.html">Blog</a>
+        <a href="#research">Research</a>
+        <a href="#projects">Projects</a>
+        <a class="optional" href="#highlights">Highlights</a>
+        <a class="optional" href="#about">About</a>
+        <a href="#contact">Contact</a>
+        <a id="nav-resume" class="btn-ink" href="#" hidden>Resume</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- ================= LAB / HERO ================= -->
+    <section class="lab" id="lab" aria-label="Introduction and interactive transformer">
+      <div class="lab-intro">
+        <div class="label">ML research engineer · New Delhi</div>
+        <h1>Krishna<br>Mudgal</h1>
+        <p class="lede">I rebuild recent ML papers from scratch in PyTorch, then test where they hold up and where they break. Most of my work is on memory in language models and on merging Transformers that were trained separately.</p>
+        <p class="paper-note">Equal-contribution author of <em>Symmetry Alignment Across Depth in Transformer Merging</em>, selected at the NeurReps Workshop, NeurIPS 2026.</p>
+        <div class="hero-links" id="hero-links"></div>
+
+        <div class="readout" aria-live="off">
+          <div class="ro-head">
+            <span class="live-dot" id="ro-dot"></span>
+            <span class="title">A language model is training in this tab</span>
+            <button class="mini-btn" id="ro-pause" type="button">Pause</button>
+            <button class="mini-btn" id="ro-reset" type="button" title="Re-initialise the weights">Reset</button>
+          </div>
+          <div class="ro-stats">
+            <div><span class="label">Step</span><span class="v" id="ro-step">0</span></div>
+            <div><span class="label">Loss</span><span class="v" id="ro-loss">–</span></div>
+            <div><span class="label">Params</span><span class="v" id="ro-params">–</span></div>
+          </div>
+          <canvas id="ro-spark" aria-label="Training loss over time"></canvas>
+          <div class="ro-sample">
+            <span class="label">What it writes right now</span>
+            <p id="ro-sample">…</p>
+          </div>
+          <button class="text-btn" type="button" data-lesson="training">How this model works</button>
+        </div>
+      </div>
+
+      <div class="stage" id="lab-stage">
+        <canvas id="lab-canvas" aria-label="Interactive 3D transformer. Use the lesson list below for a keyboard-accessible version."></canvas>
+        <div class="tip3d" id="tip3d"></div>
+        <div class="stage-hint">Drag to turn the model. Click any part to open its lesson.</div>
+        <div class="stage-ui">
+          <div class="legend">
+            <span><i style="background:#2F7D5B"></i>Forward pass</span>
+            <span><i style="background:#C8553D"></i>Gradients</span>
+          </div>
+          <button class="mini-btn" id="reset-view" type="button">Reset view</button>
+        </div>
+        <div class="no-webgl-msg">Your browser couldn't start WebGL, so the 3D model is off. Every lesson is still in the list below.</div>
+      </div>
+    </section>
+
+    <!-- ================= WRITING / LESSONS ================= -->
+    <section class="block" id="writing">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="label sec-num"><b>02</b>Learn</div>
+          <div>
+            <h2>The transformer, one piece at a time</h2>
+            <p>Every part of the model above has a short lesson: what it does, the tensor shapes going in and out, and the PyTorch to write it yourself. Longer write-ups go on the <a href="blog.html">blog</a> and are linked from each lesson.</p>
+          </div>
+        </div>
+        <div class="series-title">
+          <h3>Series: build a GPT from the bottom up</h3>
+          <span class="label" id="lesson-count"></span>
+        </div>
+        <div class="lesson-grid" id="lesson-grid"></div>
+        <div class="from-blog">
+          <div class="series-title">
+            <h3>From the blog</h3>
+            <a class="chip-link" href="blog.html">All posts</a>
+          </div>
+          <div id="post-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= RESEARCH ================= -->
+    <section class="block" id="research">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="label sec-num"><b>03</b>Research</div>
+          <div>
+            <h2>Papers</h2>
+            <p>Can two Transformers trained separately be merged into one? Both papers look at how far weight-space alignment goes and where it stops working.</p>
+          </div>
+        </div>
+        <div id="paper-list"></div>
+      </div>
+    </section>
+
+    <!-- ================= PROJECTS ================= -->
+    <section class="block" id="projects">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="label sec-num"><b>04</b>Projects</div>
+          <div>
+            <h2>Things I've built</h2>
+            <p>Reproductions, evaluation frameworks and one robot. Each one shipped with code.</p>
+          </div>
+        </div>
+        <div id="project-list" class="plates"></div>
+      </div>
+    </section>
+
+    <!-- ================= HIGHLIGHTS ================= -->
+    <section class="block" id="highlights">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="label sec-num"><b>05</b>Highlights</div>
+          <div>
+            <h2>Along the way</h2>
+            <p>Milestones, talks and photos.</p>
+          </div>
+        </div>
+        <div class="timeline" id="timeline"></div>
+      </div>
+    </section>
+
+    <!-- ================= ABOUT ================= -->
+    <section class="block" id="about">
+      <div class="wrap">
+        <div class="sec-head">
+          <div class="label sec-num"><b>06</b>About</div>
+          <div><h2>Background</h2></div>
+        </div>
+        <div class="about-grid">
+          <div>
+            <p class="big">I read a recent paper, rebuild it from the equations, and then run the ablations and statistics the paper didn't. Reproducing something is the fastest way I know to find out which parts of it actually matter.</p>
+            <p>Right now that means memory-augmented language models (I reimplemented Google's Titans end to end), how knowledge is stored and combined across Transformers through model merging and linear mode connectivity, and benchmarking models and agents honestly, including latency and energy.</p>
+            <p>Next, I want to work on real research problems in continual learning and memory systems.</p>
+          </div>
+          <div class="mcard printed reveal">
+            <div class="mcard-top">
+              <div class="row"><span class="label">Model card</span><span class="label">rev. 2026</span></div>
+              <div class="repo"><span>krishna-mudgal /</span> ml-research-engineer</div>
+              <div class="chips"><span>pytorch</span><span>reproduction</span><span>memory</span><span>model-merging</span><span>new-delhi</span></div>
+            </div>
+            <div class="facts" id="facts"></div>
+            <div class="mcard-foot">Known limitations: will reimplement your paper to check a footnote.</div>
+          </div>
+        </div>
+        <div class="stack-wrap">
+          <div class="stack-head">
+            <h3>The stack</h3>
+            <span class="label">Pick a layer</span>
+          </div>
+          <div class="stack3d" aria-hidden="false">
+            <div class="stack-inner" id="stack" role="tablist" aria-label="Skill layers"></div>
+          </div>
+          <div class="stack-panel printed" id="stack-panel" role="tabpanel"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= CONTACT ================= -->
+    <section class="contact" id="contact">
+      <div class="wrap">
+        <div class="label" style="margin-bottom:18px">Contact</div>
+        <h2>Working on memory or continual learning?</h2>
+        <p>I'm looking for research problems to work on, internships and collaborations. Email is the fastest way to reach me.</p>
+        <a class="mail" href="mailto:mudgalkrishna92@gmail.com">mudgalkrishna92@gmail.com</a>
+        <div class="hero-links" id="contact-links"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>Krishna Mudgal · New Delhi, India</span>
+      <span>The 3D transformer is a diagram. The training numbers are real.</span>
+    </div>
+  </footer>
+
+  <!-- Lesson drawer -->
+  <div class="scrim" id="scrim"></div>
+  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dr-title">
+    <div class="dr-color" id="dr-color"></div>
+    <div class="dr-bar">
+      <span class="label" id="dr-crumb"></span>
+      <button class="close-btn" id="dr-close" type="button" aria-label="Close lesson">✕</button>
+    </div>
+    <div class="dr-body" id="dr-body"></div>
+    <div class="dr-nav">
+      <button type="button" id="dr-prev"><span class="label">Previous</span><span id="dr-prev-t"></span></button>
+      <button type="button" id="dr-next"><span class="label">Next</span><span id="dr-next-t"></span></button>
+    </div>
+  </aside>
+
+  <script src="blog/posts.js"></script>
+  <script>
+  (function () {
+    'use strict';
+
+    // =====================================================================
+    // 1. CONTENT  (edit everything about the site here)
+    // =====================================================================
+
+    const LINKS = {
+      email: 'mailto:mudgalkrishna92@gmail.com',
+      github: 'https://github.com/mudgalKrishna',
+      linkedin: 'https://www.linkedin.com/in/krishnamudgal2007/',
+      huggingface: 'https://huggingface.co/KM2007',
+      x: 'https://x.com/KrishnaMudgal',
+      resume: '' // e.g. 'krishna-mudgal-resume.pdf' (put the file next to index.html)
+    };
+
+    // Each lesson matches one part of the 3D model (same id).
+    // `post` is the URL of the full blog write-up; leave '' until it exists.
+    const LESSONS = [
+      {
+        id: 'tokens', color: '#F1EADB', title: 'Tokenization', kicker: 'Text becomes a list of integers.',
+        shape: 'str  →  (T,) int64',
+        body: [
+          "A transformer never sees letters. Before anything else, text is cut into tokens and each token is replaced by its index in a fixed vocabulary. GPT-2 uses byte-pair encoding with 50,257 tokens, so a common word is a single token and a rare word splits into several pieces.",
+          "The model on this page uses the simplest tokenizer there is: one token per character. Its vocabulary is just the letters, the space and a few punctuation marks that appear in these lessons.",
+          "Tokenization quietly decides what a model finds easy. Arithmetic, spelling and many non-English languages get harder when the tokenizer cuts them up badly."
+        ],
+        demo: "The six cubes at the bottom are the current window of text, one character per token. The window slides forward one character every cycle.",
+        code: `# a character-level tokenizer
+text = open("input.txt").read()
+chars = sorted(set(text))
+stoi = {c: i for i, c in enumerate(chars)}
+itos = {i: c for c, i in stoi.items()}
+
+encode = lambda s: [stoi[c] for c in s]
+decode = lambda ids: "".join(itos[i] for i in ids)
+
+print(encode("attention"))
+
+# GPT-2's byte-pair encoding, for comparison
+import tiktoken
+enc = tiktoken.get_encoding("gpt2")
+print(enc.encode("attention is all you need"))`,
+        post: ''
+      },
+      {
+        id: 'embedding', color: '#F2A7B5', title: 'Token embeddings', kicker: 'Each integer looks up a learned vector.',
+        shape: '(B, T)  →  (B, T, d_model)',
+        body: [
+          "Token IDs are arbitrary labels, so the first layer looks each one up in a learned table of shape <code>(vocab_size, d_model)</code>. Row <i>i</i> is the vector for token <i>i</i>. The lookup is the same as multiplying a one-hot vector by the table, just cheaper.",
+          "The vectors start out random. Training pushes tokens that are used in similar ways toward similar directions, because that makes the next-token prediction easier for every layer above."
+        ],
+        demo: "The striped stacks standing on the Token Embedding block are the real embedding vectors of the six tokens below, read live from the model training in this tab. Red is negative, green is positive. Watch them settle as it learns.",
+        code: `import torch
+import torch.nn as nn
+
+vocab_size, d_model = 50257, 768
+tok_emb = nn.Embedding(vocab_size, d_model)
+
+ids = torch.tensor([[464, 3797, 3332]])   # (B=1, T=3)
+x = tok_emb(ids)                           # (1, 3, 768)
+
+# the same thing, written as a matrix product
+one_hot = nn.functional.one_hot(ids, vocab_size).float()
+assert torch.allclose(one_hot @ tok_emb.weight, x)`,
+        post: ''
+      },
+      {
+        id: 'positional', color: '#F3E27B', title: 'Positional encoding', kicker: 'Telling the model where each token sits.',
+        shape: '(T,)  →  (T, d_model), added to x',
+        body: [
+          "Attention treats its input as a set. Shuffle the tokens and every output shuffles the same way, so word order has to be injected separately.",
+          "The original Transformer adds fixed sine and cosine waves of different frequencies to each embedding. GPT-2 learns a position table instead. Most recent models use rotary embeddings (RoPE), which rotate the queries and keys by an angle that depends on position, so attention scores end up depending on the distance between two tokens."
+        ],
+        demo: "The drafted plate on the left carries the position signal into the ⊕ ring, where it is added to every token's embedding before the first block.",
+        code: `import math
+import torch
+import torch.nn as nn
+
+# learned positions (GPT-2)
+block_size, d_model = 1024, 768
+pos_emb = nn.Embedding(block_size, d_model)
+pos = torch.arange(T)                 # 0, 1, ..., T-1
+x = tok_emb(ids) + pos_emb(pos)       # broadcasts over the batch
+
+# fixed sinusoids (Vaswani et al., 2017)
+def sinusoidal(T, d_model):
+    pos = torch.arange(T).unsqueeze(1)
+    freq = torch.exp(torch.arange(0, d_model, 2) * (-math.log(10000.0) / d_model))
+    pe = torch.zeros(T, d_model)
+    pe[:, 0::2] = torch.sin(pos * freq)
+    pe[:, 1::2] = torch.cos(pos * freq)
+    return pe`,
+        post: ''
+      },
+      {
+        id: 'attention', color: '#C8553D', title: 'Self-attention', kicker: 'How tokens read from each other.',
+        shape: '(B, T, C)  →  (B, T, C)',
+        body: [
+          "Self-attention is the only place where tokens exchange information. Every token produces a <b>query</b> (what am I looking for), a <b>key</b> (what do I contain) and a <b>value</b> (what I pass on if picked). Its output is a weighted average of all the values, weighted by how well its query matches each key.",
+          "Scores are <code>q · k / √d_head</code>. The division keeps the softmax from saturating as the vectors get longer. In a language model a causal mask sets the scores for future positions to −∞, so token <i>t</i> can only read tokens up to <i>t</i>.",
+          "Multi-head attention runs several of these side by side on slices of the vector. Heads specialise: one tracks the previous token, another a matching bracket, another the subject of the sentence."
+        ],
+        demo: "The three tubes entering the attention block from below are the queries, keys and values. The thin strings on top are attention links, each from a later token back to an earlier one, never forward. Their weights are illustrative: the small model training in this tab doesn't have attention.",
+        code: `import math
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+class CausalSelfAttention(nn.Module):
+    def __init__(self, d_model, n_head, block_size):
+        super().__init__()
+        self.n_head = n_head
+        self.qkv = nn.Linear(d_model, 3 * d_model)
+        self.proj = nn.Linear(d_model, d_model)
+        mask = torch.tril(torch.ones(block_size, block_size))
+        self.register_buffer("mask", mask.view(1, 1, block_size, block_size))
+
+    def forward(self, x):
+        B, T, C = x.shape
+        q, k, v = self.qkv(x).split(C, dim=2)
+        # (B, T, C) -> (B, n_head, T, head_dim)
+        q = q.view(B, T, self.n_head, C // self.n_head).transpose(1, 2)
+        k = k.view(B, T, self.n_head, C // self.n_head).transpose(1, 2)
+        v = v.view(B, T, self.n_head, C // self.n_head).transpose(1, 2)
+
+        att = (q @ k.transpose(-2, -1)) / math.sqrt(k.size(-1))
+        att = att.masked_fill(self.mask[:, :, :T, :T] == 0, float("-inf"))
+        att = F.softmax(att, dim=-1)
+
+        y = att @ v                                    # (B, n_head, T, head_dim)
+        y = y.transpose(1, 2).contiguous().view(B, T, C)
+        return self.proj(y)`,
+        post: ''
+      },
+      {
+        id: 'addnorm', color: '#C9A227', title: 'Add & LayerNorm', kicker: 'Keeping deep stacks trainable.',
+        shape: '(B, T, C)  →  (B, T, C)',
+        body: [
+          "Each sublayer's output is added back onto its input (the residual connection) and the activations are normalised. LayerNorm rescales every token's vector to zero mean and unit variance, then applies a learned scale and shift.",
+          "The 2017 paper normalised after the addition (post-LN). GPT-2 and nearly everything since normalise before each sublayer (pre-LN), which keeps gradients well behaved in deep stacks and makes training far less sensitive to warmup. Many current models use RMSNorm, which skips the mean subtraction."
+        ],
+        demo: "Each mustard Add & Norm block is where a sublayer's output meets the residual tube that looped around it on the left.",
+        code: `class Block(nn.Module):
+    def __init__(self, d_model, n_head, block_size):
+        super().__init__()
+        self.ln1 = nn.LayerNorm(d_model)
+        self.attn = CausalSelfAttention(d_model, n_head, block_size)
+        self.ln2 = nn.LayerNorm(d_model)
+        self.mlp = MLP(d_model)
+
+    def forward(self, x):
+        x = x + self.attn(self.ln1(x))   # pre-LN: normalise, transform, add
+        x = x + self.mlp(self.ln2(x))
+        return x
+
+# LayerNorm by hand
+def layer_norm(x, gamma, beta, eps=1e-5):
+    mu = x.mean(-1, keepdim=True)
+    var = x.var(-1, keepdim=True, unbiased=False)
+    return gamma * (x - mu) / torch.sqrt(var + eps) + beta`,
+        post: ''
+      },
+      {
+        id: 'ffn', color: '#B7CC3A', title: 'Feed-forward network', kicker: 'Per-token computation, and most of the parameters.',
+        shape: '(B, T, C)  →  (B, T, 4C)  →  (B, T, C)',
+        body: [
+          "Attention moves information between tokens. The MLP then processes each token on its own: it widens the vector to four times its size, applies a nonlinearity, and projects it back down.",
+          "Roughly two thirds of a GPT-style model's parameters sit in these layers. Interpretability work suggests they act partly like key–value memories: the first matrix detects a pattern in the stream and the second writes associated information back. Many newer models use a gated variant called SwiGLU."
+        ],
+        demo: "The dots on top of the Feed Forward block are hidden units. A different subset lights up each time the forward pass goes through.",
+        code: `class MLP(nn.Module):
+    def __init__(self, d_model):
+        super().__init__()
+        self.fc = nn.Linear(d_model, 4 * d_model)
+        self.proj = nn.Linear(4 * d_model, d_model)
+
+    def forward(self, x):
+        return self.proj(F.gelu(self.fc(x)))
+
+# SwiGLU variant (LLaMA-style)
+class SwiGLU(nn.Module):
+    def __init__(self, d_model, hidden):
+        super().__init__()
+        self.w1 = nn.Linear(d_model, hidden, bias=False)
+        self.w3 = nn.Linear(d_model, hidden, bias=False)
+        self.w2 = nn.Linear(hidden, d_model, bias=False)
+
+    def forward(self, x):
+        return self.w2(F.silu(self.w1(x)) * self.w3(x))`,
+        post: ''
+      },
+      {
+        id: 'residual', color: '#1E1B18', title: 'The residual stream', kicker: 'One shared channel every layer writes into.',
+        shape: '(B, T, C) all the way up',
+        body: [
+          "The straight path up the middle is the residual stream, and the curved tubes are the skip connections that keep it intact around each sublayer. Each sublayer reads from the stream and adds an update; nothing ever overwrites it. At the top, the stream is all the model has left to make its prediction.",
+          "Thinking of it this way helps twice. Gradients flow straight down the additions, which is a big part of why very deep transformers train at all. And since every layer writes into the same space, you can decode the stream halfway up (the “logit lens”) and watch the prediction take shape layer by layer."
+        ],
+        demo: "During the backward pass, watch the small red cubes ride down the curved tubes: that is the gradient taking the shortcut back to the early layers.",
+        code: `x = tok_emb(ids) + pos_emb(pos)    # the stream starts here
+for block in blocks:
+    x = block(x)                    # every block reads x and adds to it
+x = ln_f(x)
+logits = lm_head(x)
+
+# logit lens: decode the stream after each block
+with torch.no_grad():
+    h = tok_emb(ids) + pos_emb(pos)
+    for i, block in enumerate(blocks):
+        h = block(h)
+        guess = lm_head(ln_f(h))[0, -1].argmax()
+        print(i, decode([guess.item()]))`,
+        post: ''
+      },
+      {
+        id: 'lmhead', color: '#7B3F61', title: 'Unembedding (LM head)', kicker: 'From a vector back to a score per token.',
+        shape: '(B, T, C)  →  (B, T, vocab_size)',
+        body: [
+          "The final vector at each position is projected onto the vocabulary by one linear layer, giving one score, a logit, per token.",
+          "In GPT-2 this matrix is the token embedding table reused, a trick called weight tying. It saves a lot of parameters (38M of GPT-2 small's 124M would otherwise be duplicated) and tends to help smaller models."
+        ],
+        demo: "The plum Linear block is the LM head. Softmax above it turns its scores into the bars.",
+        code: `ln_f = nn.LayerNorm(d_model)
+lm_head = nn.Linear(d_model, vocab_size, bias=False)
+lm_head.weight = tok_emb.weight      # weight tying
+
+logits = lm_head(ln_f(x))            # (B, T, vocab_size)`,
+        post: ''
+      },
+      {
+        id: 'softmax', color: '#E8D3A0', title: 'Softmax & sampling', kicker: 'Turning scores into the next token.',
+        shape: '(vocab_size,)  →  one token id',
+        body: [
+          "Softmax turns logits into a probability distribution: exponentiate each one, then divide by the total. To generate text, the model samples a token from that distribution, appends it, and runs again.",
+          "Temperature divides the logits before the softmax. Below 1 sharpens the distribution, above 1 flattens it. Top-k and top-p sampling cut off the long tail of unlikely tokens so a single bad draw doesn't derail the text."
+        ],
+        demo: "These bars are real. They are the live model's probabilities for the next character, given the last three tokens at the bottom. The red bar is the character that actually comes next in the text.",
+        code: `@torch.no_grad()
+def generate(model, ids, max_new_tokens, temperature=1.0, top_k=None):
+    for _ in range(max_new_tokens):
+        logits = model(ids[:, -block_size:])[:, -1, :] / temperature
+        if top_k is not None:
+            v, _ = torch.topk(logits, top_k)
+            logits[logits < v[:, [-1]]] = float("-inf")
+        probs = F.softmax(logits, dim=-1)
+        next_id = torch.multinomial(probs, num_samples=1)
+        ids = torch.cat([ids, next_id], dim=1)
+    return ids`,
+        post: ''
+      },
+      {
+        id: 'loss', color: '#FAF6EE', title: 'Cross-entropy & backprop', kicker: 'One number that every weight learns from.',
+        shape: '(B·T, vocab), (B·T,)  →  scalar',
+        body: [
+          "Training compares the predicted distribution with the token that actually came next. Cross-entropy is <code>−log p(correct token)</code>: close to zero when the model is confident and right, large when it was confident and wrong.",
+          "A model guessing uniformly over V tokens scores ln V. For this page's character vocabulary that is about 3.4, which is roughly where the live model starts. Backpropagation then sends the gradient of this single number back through every layer."
+        ],
+        demo: "The Cross-Entropy card to the right of Softmax shows −log p for the current window, computed by the live model.",
+        code: `logits = model(x)                                   # (B, T, V)
+loss = F.cross_entropy(logits.view(-1, logits.size(-1)),
+                       targets.view(-1))
+
+# sanity check at initialisation
+print(loss.item(), math.log(vocab_size))   # should be close
+
+loss.backward()     # fills .grad on every parameter`,
+        post: ''
+      },
+      {
+        id: 'training', color: '#2F7D5B', title: 'The training loop', kicker: 'Forward, loss, backward, step. Repeat.',
+        shape: 'batch  →  loss  →  gradients  →  new weights',
+        body: [
+          "Pull a batch of sequences, run the forward pass, compute the loss, backpropagate, take an optimiser step. Repeat a few hundred thousand times.",
+          "Real runs add AdamW with weight decay, a learning-rate warmup followed by cosine decay, gradient clipping and mixed precision. Each of those is there because some run, somewhere, diverged without it.",
+          "The model training in this tab is much smaller: a character-level MLP in the style of Bengio et al. (2003). It reads three characters of context through 10-dimensional embeddings and one hidden layer of 64 units, and it trains with plain SGD on the text of these lessons. It is about 150 lines of JavaScript with hand-written gradients, and it runs on your CPU."
+        ],
+        demo: "The step counter, loss curve and sample text in the panel on the left all come from this loop, running right now.",
+        code: `model = GPT(config).to(device)
+opt = torch.optim.AdamW(model.parameters(), lr=3e-4, weight_decay=0.1)
+
+for step in range(max_steps):
+    x, y = get_batch("train")                 # (B, T) each
+    logits = model(x)
+    loss = F.cross_entropy(logits.view(-1, logits.size(-1)), y.view(-1))
+
+    opt.zero_grad(set_to_none=True)
+    loss.backward()
+    torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+    opt.step()
+
+    if step % 100 == 0:
+        print(f"step {step}: loss {loss.item():.3f}")`,
+        post: ''
+      }
+    ];
+
+    // Blog posts live in blog/posts.js (shared with blog.html). Drafts stay off this page.
+    const POSTS = (window.BLOG_POSTS || []).filter(p => !p.draft);
+
+    const PAPERS = [
+      {
+        id: 'depth',
+        venue: 'NeurReps @ NeurIPS 2026',
+        status: 'Selected',
+        title: 'Symmetry Alignment Across Depth in Transformer Merging',
+        authors: '<b>Krishna Mudgal</b>*, Tasmayu Swain*, Krish Malik* <span style="color:var(--ink-3)">(*equal contribution)</span>',
+        body: [
+          "Average the weights of two independently trained Transformers and the result is usually much worse than either one: there is a loss barrier between them. Aligning their neurons first, with permutations and orthogonal maps, removes most of it.",
+          "We asked whether that still works when the two models have different depths, by padding the shallower GPT-2 with identity blocks. Across three corpora, alignment removed 90.1–94.6% of the naive barrier. The 0.098–0.244 nats left over depended on width and on where the identity layers were placed."
+        ],
+        landscape: true,
+        links: [ { label: 'Paper', href: '' } ] // add the paper URL
+      },
+      {
+        id: 'glmc',
+        venue: 'OpenReview',
+        status: '',
+        title: 'How Far Does Generalized Symmetry Alignment Reach? Reproducing and Extending Linear Mode Connectivity for Transformers',
+        authors: 'Tasmayu Swain, Krish Malik, <b>Krishna Mudgal</b>, Yajat Makhija',
+        body: [
+          "We reproduced Generalized Linear Mode Connectivity on Vision Transformers and GPT-2, then pushed on it: out-of-domain data, different depths, regularised weight matching and adversarial endpoints, to map where alignment breaks down."
+        ],
+        stress: true,
+        links: [ { label: 'OpenReview', href: '' } ] // add the OpenReview URL
+      }
+    ];
+
+    const PROJECTS = [
+      {
+        year: '2026', title: 'HUMBLE', sub: 'A release gate for fine-tuned RAG models that make up answers',
+        body: "Fine-tuning a RAG chatbot quietly teaches it to invent answers when its documents don't have one, and standard evals miss this because they only ask answerable questions. HUMBLE probes unanswerable questions, returns PASS or BLOCK, and repairs a blocked adapter in about 15 minutes on one GPU with open Cohere models. Built for the Lexsi AI Safety & Alignment Hackathon (Track 1).",
+        figures: [ ['15 min', 'to repair a blocked adapter'], ['1', 'GPU'] ],
+        image: { src: 'images/humble-terminal.svg', label: 'FIG. · BLOCK → REPAIR → CERTIFY', cap: 'The gate blocks the naive fine-tune, the repair passes, and a certificate is written.' },
+        stamp: 'Lexsi AI Safety Hackathon',
+        tags: ['RAG', 'LoRA', 'Hallucination', 'AI safety'],
+        links: [ { label: 'GitHub', href: 'https://github.com/mudgalKrishna/HUMBLE' }, { label: 'Live demo', href: 'https://huggingface.co/spaces/KM2007/humble-explorer' }, { label: 'Write-up', href: 'https://github.com/mudgalKrishna/HUMBLE/blob/main/docs/WRITEUP.md' } ]
+      },
+      {
+        year: '2026', title: 'Riptide', sub: 'A test bench for AI shopping agents', stamp: '2nd place · HackIIITD 2026',
+        body: "AI agents are starting to shop for us, and dark patterns fool them. Riptide has five honest Indian-style shops. A \"Trickster\" LLM edits their real code to plant dark patterns from India's CCPA guidelines, and a scorer watches what a shopping agent actually does in the browser. The result is a rating for each agent, with evidence, over the open A2A protocol.",
+        figures: [ ['5', 'shops'], ['2nd', 'of HackIIITD 2026'] ],
+        image: { src: 'images/riptide-hero.svg', label: 'FIG. · A PRE-TICKED WARRANTY', cap: "A warranty line has been slipped into the checkout; the agent's cursor finds the pre-ticked box and unticks it." },
+        tags: ['Agents', 'A2A', 'Dark patterns', 'Browser automation'],
+        links: [ { label: 'GitHub', href: 'https://github.com/sortedcord/riptide' }, { label: 'Dark-pattern taxonomy', href: 'https://github.com/sortedcord/riptide/blob/master/docs/TAXONOMY.md' } ]
+      },
+      {
+        year: '2026', title: 'Titans', viz: 'titans', sub: 'From-scratch reproduction of a long-term memory language model',
+        body: "I reimplemented Google's Titans paper in PyTorch, including the neural long-term memory module, which keeps learning at test time and stays separate from in-context attention. I then ran ablations across memory configurations against attention-only baselines, measuring long-context retention and generation quality.",
+        variants: [
+          ['MAC', 'memory as context: retrieved memory is prepended to the attention window'],
+          ['MAG', 'memory as gate: memory and sliding-window attention are mixed by a gate'],
+          ['MAL', 'memory as layer: the memory module is a layer in the stack']
+        ],
+        tags: ['PyTorch', 'Memory-augmented LMs', 'Ablations'],
+        links: [ { label: 'GitHub', href: '' } ]
+      },
+      {
+        year: '2026', title: 'Agent Autopsy', viz: 'autopsy', sub: 'Causal failure analysis for LLM agents',
+        body: "When an agent fails, was it one bad decision or a broken policy? The framework checkpoints an agent mid-trajectory, forces counterfactual actions and replays from there, then uses paired rollouts and McNemar's test to tell the two apart. Causal scans on Qwen2.5-7B and 14B gridworld agents separated deterministic incompetence from unstable near-competence.",
+        figures: [ ['4,480', 'rollouts per episode, max'], ['7B / 14B', 'Qwen2.5 agents'] ],
+        tags: ['vLLM', 'Causal analysis', 'McNemar', 'RL evaluation'],
+        links: [ { label: 'Report', href: '' } ]
+      },
+      {
+        year: '2026', title: 'Bi-Manual VLA', viz: 'vla', sub: 'Two-arm manipulation with SmolVLA',
+        body: "I built a bimanual table-setting environment in MuJoCo with two SO-101 arms, four synchronised cameras and purely contact-based grasping, generated physics-validated demonstrations, and fine-tuned SmolVLA on them. Data is in LeRobot v3 format and the weights are on Hugging Face. An OpenVINO harness measures the policy's latency and energy on Intel Core Ultra.",
+        figures: [ ['71', 'demonstrations'], ['218,384', 'frames'], ['4', 'cameras'] ],
+        tags: ['MuJoCo', 'LeRobot', 'SmolVLA', 'OpenVINO'],
+        links: [ { label: 'GitHub', href: 'https://github.com/mudgalKrishna/Bi-Manual_VLA' }, { label: 'Hugging Face', href: 'https://huggingface.co/TASMAYU/Bi-Manual-SmolVLA' } ]
+      },
+      {
+        year: '2025', title: 'GEN-RESIST', viz: 'genresist', sub: 'Predicting antibiotic resistance from genomes',
+        body: "A graph attention network over k-mer encodings predicts antibiotic-resistance genes from genome sequences (NCBI, CARD). Deployed end to end with a Firebase API, Hugging Face Spaces and a React frontend.",
+        figures: [ ['83%', 'accuracy'] ],
+        tags: ['GNN', 'GAT', 'PyTorch', 'React'],
+        links: [ { label: 'GitHub', href: 'https://github.com/mudgalKrishna/GEN_RESIST' }, { label: 'Live', href: 'https://mudgalkrishna.github.io/GEN_RESIST/' } ]
+      }
+    ];
+
+    // Highlights: add your LinkedIn posts, events and photos here.
+    // Put images in the /images folder and set image: 'images/your-photo.jpg'.
+    // kind is the small stamp on the card: Paper, Work, Release, Talk, Award…
+    const HIGHLIGHTS = [
+      { year: '2026', kind: 'Award', title: 'Second place at HackIIITD 2026', text: 'Team Tiramisu finished first runner-up (₹30,000) at the national 24-hour hackathon at IIIT Delhi with Riptide, a test bench for AI shopping agents. Had a lot of fun building it, even in the 35th hour of the day.', image: 'images/hackiiitd-2026.jpg', link: 'https://github.com/sortedcord/riptide', linkLabel: 'See the project' },
+      { year: '2026', kind: 'Paper', title: 'Paper accepted at a NeurIPS 2026 workshop', text: 'Symmetry Alignment Across Depth in Transformer Merging, with Tasmayu Swain and Krish Malik (NeurReps, NeurIPS 2026).', image: 'images/neurips-poster.jpg', tall: true, link: '' },
+      { year: '2026', kind: 'Work', title: 'AI Engineer Intern at MindoraxAI Labs', text: 'Remote. Worked on an automation pipeline.', image: '', link: '' },
+      { year: '2026', kind: 'Release', title: 'Bimanual dataset and SmolVLA weights released', text: '71 demonstrations, 218,384 frames, on Hugging Face in LeRobot v3 format.', image: '', link: '' },
+      { year: '2025', kind: 'Launch', title: 'GEN-RESIST goes live', text: 'Resistance-gene prediction deployed on Hugging Face Spaces.', image: '', link: '' }
+    ];
+
+    const FACTS = [
+      ['Education', 'B.Tech, Computer Science & Technology<small>Maharaja Agrasen Institute of Technology (MAIT), GGSIPU · 2024–2028 · CGPA 9.0</small>'],
+      ['Experience', 'AI Engineer Intern, MindoraxAI Labs<small>Remote · 2026</small>'],
+      ['Based in', 'New Delhi, India'],
+      ['Looking for', 'Research problems in continual learning and memory systems']
+    ];
+
+    const SKILLS = [
+      ['Languages', ['Python', 'C', 'C++']],
+      ['Frameworks', ['PyTorch', 'TensorFlow', 'Keras', 'scikit-learn', 'FastAPI', 'LangChain', 'LeRobot', 'MuJoCo']],
+      ['Research', ['Memory-augmented LMs', 'Transformers', 'Model merging', 'Linear mode connectivity', 'RL', 'GNNs', 'NLP', 'Robot learning']],
+      ['Methods', ['Paper reproduction', 'Ablation design', 'Baseline comparison', 'Statistical testing', 'Causal analysis', 'Agent / RL evaluation']],
+      ['Systems', ['vLLM', 'OpenVINO', 'Docker', 'Hugging Face', 'Git']]
+    ];
+
+    // =====================================================================
+    // 2. RENDER STATIC SECTIONS
+    // =====================================================================
+    const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const $ = (s, el) => (el || document).querySelector(s);
+    const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const linkBtns = (links) => (links || []).filter(l => l.href).map(l =>
+      `<a class="chip-link" href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join('');
+
+    function renderLinks(el) {
+      const items = [
+        { label: 'Email', href: LINKS.email },
+        { label: 'GitHub', href: LINKS.github },
+        { label: 'LinkedIn', href: LINKS.linkedin },
+        { label: 'Hugging Face', href: LINKS.huggingface },
+        { label: 'X', href: LINKS.x },
+        { label: 'Resume', href: LINKS.resume }
+      ];
+      el.innerHTML = items.filter(i => i.href).map(i =>
+        `<a class="chip-link" href="${esc(i.href)}" ${i.href.startsWith('mailto') ? '' : 'target="_blank" rel="noopener"'}>${i.label} ↗</a>`).join('');
+    }
+    renderLinks($('#hero-links'));
+    renderLinks($('#contact-links'));
+    if (LINKS.resume) { const r = $('#nav-resume'); r.href = LINKS.resume; r.hidden = false; }
+
+    // Lessons
+    const lessonGrid = $('#lesson-grid');
+    lessonGrid.innerHTML = LESSONS.map((l, i) => `
+      <button class="lesson-card" type="button" data-lesson="${l.id}" style="--sw:${l.color}">
+        <span class="top"><span class="label">${String(i + 1).padStart(2, '0')}</span><span class="sw" style="background:${l.color}"></span></span>
+        <h4>${esc(l.title)}</h4>
+        <p>${esc(l.kicker)}</p>
+        <span class="shape">${esc(l.shape)}</span>
+      </button>`).join('');
+    $('#lesson-count').textContent = LESSONS.length + ' lessons · with code';
+
+    // Latest posts from blog/posts.js
+    const postList = $('#post-list');
+    if (POSTS.length) {
+      postList.innerHTML = POSTS.slice(0, 3).map(p => `
+        <a class="post-row" href="blog/${esc(p.slug)}.html">
+          <span class="label">${esc(p.date)}</span>
+          <span><h4>${esc(p.title)}</h4><p>${esc(p.summary)}</p></span>
+          <span class="label">${p.minutes ? esc(p.minutes) + ' min' : 'Read'}</span>
+        </a>`).join('');
+    } else {
+      postList.innerHTML = `
+        <a class="blog-empty printed" href="blog.html">
+          <span class="stack-ico" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span><h4>The first long posts are being written</h4><p>Derivations, failed runs and the code behind the lessons above. The blog lists them as they go up.</p></span>
+          <span class="label">Open the blog</span>
+        </a>`;
+    }
+
+    // ---------- small printed infographics (inline SVG) ----------
+    let vzId = 0;
+    const VZ = {
+      defs: (id) => `<defs><marker id="ah${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1E1B18"/></marker></defs>`,
+      box: (x, y, w, h, fill, title, sub) => `
+        <g class="pop"><rect x="${x + 3}" y="${y + 3}" width="${w}" height="${h}" fill="#1E1B18"/>
+        <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="#1E1B18" stroke-width="1.2"/>
+        <text class="t-serif" x="${x + w / 2}" y="${y + (sub ? h / 2 - 1 : h / 2 + 4)}" text-anchor="middle">${title}</text>
+        ${sub ? `<text x="${x + w / 2}" y="${y + h / 2 + 11}" text-anchor="middle" class="t-dim">${sub}</text>` : ''}</g>`,
+      chips: (x, y, cols, size) => cols.map((c, i) => `<rect x="${x + i * (size + 2)}" y="${y}" width="${size}" height="${size}" fill="${c[0]}" stroke="#1E1B18" stroke-width="1"/>${c[1] ? `<text x="${x + i * (size + 2) + size / 2}" y="${y + size / 2 + 3}" text-anchor="middle">${c[1]}</text>` : ''}`).join(''),
+      arrow: (d, id, cls) => `<path class="${cls || 'ln'} pop" d="${d}" marker-end="url(#ah${id})"/>`,
+      pulse: (d, color, dur, delay) => REDUCED ? '' : `<circle r="3.4" fill="${color || '#2F7D5B'}" stroke="#1E1B18" stroke-width="0.8"><animateMotion dur="${dur || 2.6}s" begin="${delay || 0}s" repeatCount="indefinite" path="${d}"/></circle>`
+    };
+    const COL = { cream: '#F1EADB', card: '#FAF6EE', sage: '#9DC183', tangerine: '#F28C38', lemon: '#F3E27B', rose: '#F2A7B5', sand: '#E8D3A0', seafoam: '#7ED0B2', apricot: '#F7B98A', terracotta: '#C8553D', forest: '#2F7D5B', plum: '#7B3F61' };
+    const seg6 = Array.from({ length: 6 }, () => [COL.cream, 'x']);
+
+    const VIZ = {
+      titans() {
+        const id = ++vzId;
+        const mac = `
+          ${VZ.chips(176, 190, seg6, 16)}<text x="176" y="220" class="t-dim">input segment</text>
+          ${VZ.box(14, 112, 130, 42, COL.sage, 'Neural memory', 'learns at test time')}
+          ${VZ.arrow('M 196 188 C 196 168, 110 178, 84 160', id)}
+          ${VZ.chips(150, 70, [[COL.lemon, 'p'], [COL.lemon, 'p'], [COL.sage, 'm'], [COL.sage, 'm'], ...seg6], 16)}
+          <text x="150" y="64" class="t-dim">persistent · memory · segment</text>
+          ${VZ.arrow('M 144 124 C 166 124, 178 110, 186 92', id)}
+          ${VZ.arrow('M 300 188 L 300 92', id)}
+          ${VZ.box(150, 8, 196, 34, COL.tangerine, 'Attention', '')}
+          ${VZ.arrow('M 322 68 L 322 48', id)}
+          <path class="ln-r pop" d="M 150 26 C 40 22, 30 70, 60 108" marker-end="url(#ah${id})"/>
+          <text x="64" y="62" style="fill:#C8553D">memory update</text>
+          ${VZ.pulse('M 300 190 L 300 90 L 322 68 L 322 44', COL.forest, 2.4)}`;
+        const mag = `
+          ${VZ.chips(122, 190, seg6, 16)}<text x="122" y="220" class="t-dim">input segment</text>
+          ${VZ.box(14, 104, 150, 40, COL.tangerine, 'Sliding-window attn', '')}
+          ${VZ.box(196, 104, 150, 40, COL.sage, 'Neural memory', '')}
+          ${VZ.arrow('M 150 188 C 150 170, 100 166, 90 150', id)}
+          ${VZ.arrow('M 210 188 C 210 170, 262 166, 270 150', id)}
+          ${VZ.arrow('M 90 104 C 90 70, 140 52, 160 50', id)}
+          ${VZ.arrow('M 270 104 C 270 70, 220 52, 200 50', id)}
+          <g class="pop"><circle cx="183" cy="48" r="17" fill="#1E1B18" transform="translate(3 3)"/><circle cx="183" cy="48" r="17" fill="${COL.lemon}" stroke="#1E1B18" stroke-width="1.2"/><text x="183" y="53" text-anchor="middle" class="t-serif">⊗</text></g>
+          <text x="206" y="30" class="t-dim">learned gate</text>
+          ${VZ.arrow('M 183 30 L 183 4', id)}
+          ${VZ.pulse('M 150 188 C 150 170, 100 166, 90 150 L 90 104 C 90 70, 140 52, 166 48', COL.forest, 2.6)}
+          ${VZ.pulse('M 210 188 C 210 170, 262 166, 270 150 L 270 104 C 270 70, 220 52, 200 48', COL.forest, 2.6, 1.3)}`;
+        const mal = `
+          ${VZ.chips(122, 190, seg6, 16)}<text x="122" y="220" class="t-dim">input segment</text>
+          ${VZ.box(80, 122, 200, 40, COL.sage, 'Neural memory', 'a layer of its own')}
+          ${VZ.box(80, 54, 200, 40, COL.tangerine, 'Sliding-window attn', '')}
+          ${VZ.arrow('M 180 188 L 180 168', id)}
+          ${VZ.arrow('M 180 122 L 180 100', id)}
+          ${VZ.arrow('M 180 54 L 180 20', id)}
+          <text x="188" y="18" class="t-dim">output</text>
+          ${VZ.pulse('M 180 188 L 180 20', COL.forest, 2.2)}`;
+        const variant = (k, body) => `<svg class="vz vz-variant${k === 'MAC' ? ' on' : ''}" data-v="${k}" viewBox="0 0 360 226" role="img" aria-label="${k} variant of Titans">${VZ.defs(id)}${body}</svg>`;
+        return {
+          title: 'Three ways to wire memory in',
+          controls: `<span class="seg" role="group" aria-label="Titans variant">${['MAC', 'MAG', 'MAL'].map((k, i) => `<button type="button" data-v="${k}" aria-pressed="${i === 0}">${k}</button>`).join('')}</span>`,
+          body: variant('MAC', mac) + variant('MAG', mag) + variant('MAL', mal),
+          caps: {
+            MAC: '<b>Memory as context.</b> What the memory retrieves for this segment is prepended, with learned persistent tokens, to the attention window.',
+            MAG: '<b>Memory as gate.</b> A sliding-window attention branch and a memory branch run side by side, and a learned gate mixes them.',
+            MAL: '<b>Memory as layer.</b> The memory module is its own layer in the stack, ahead of attention.'
+          }
+        };
+      },
+
+      autopsy() {
+        const id = ++vzId;
+        const xs = [22, 74, 126, 178, 230, 282, 334];
+        const states = xs.map((x, i) => `<g class="pop"><circle cx="${x}" cy="44" r="9" fill="${i === 6 ? COL.terracotta : COL.card}" stroke="#1E1B18" stroke-width="1.2"/><text x="${x}" y="47.5" text-anchor="middle" style="font-size:8px">${i === 6 ? '✗' : 's' + i}</text></g>`).join('');
+        const outs = [['✓', COL.sage], ['✗', COL.terracotta], ['✓', COL.sage], ['✓', COL.sage], ['✗', COL.terracotta]];
+        const branches = outs.map((o, i) => {
+          const x = 176 + i * 38;
+          return `<path class="ln draw" pathLength="1" d="M 126 53 C 126 110, ${x} 100, ${x} 150" style="transition-delay:${0.15 * i}s"/>
+            <g class="pop" style="transition-delay:${0.9 + 0.12 * i}s"><rect x="${x - 9}" y="152" width="18" height="18" fill="${o[1]}" stroke="#1E1B18" stroke-width="1.2"/><text x="${x}" y="164.5" text-anchor="middle">${o[0]}</text></g>`;
+        }).join('');
+        const cell = (x, y, t, hi) => `<rect x="${x}" y="${y}" width="30" height="22" fill="${hi ? COL.lemon : COL.card}" stroke="#1E1B18" stroke-width="1"/><text x="${x + 15}" y="${y + 14.5}" text-anchor="middle" class="t-serif" style="font-size:11px">${t}</text>`;
+        return {
+          title: 'Fork the episode, replay, count',
+          controls: '<span class="label">schematic</span>',
+          body: `<svg class="vz" viewBox="0 0 360 226" role="img" aria-label="An agent trajectory forked at a checkpoint into counterfactual replays, with a McNemar table">${VZ.defs(id)}
+            <text x="14" y="18" class="t-dim">original trajectory</text>
+            <path class="ln" d="M 22 44 L 334 44"/>
+            ${states}
+            <g class="pop"><path d="M 126 33 L 126 14" class="ln"/><rect x="129" y="9" width="62" height="14" fill="${COL.lemon}" stroke="#1E1B18"/><text x="133" y="19">checkpoint</text></g>
+            ${branches}
+            <text x="182" y="190" class="t-dim">forced counterfactual actions,</text>
+            <text x="182" y="201" class="t-dim">each replayed from the checkpoint</text>
+            <g class="pop" style="transition-delay:0.6s">
+              <text x="14" y="120" class="t-dim">McNemar's test</text>
+              <text x="74" y="128" text-anchor="middle" style="font-size:8px">forced action</text><text x="59" y="139" text-anchor="middle" style="font-size:8px">✓</text><text x="89" y="139" text-anchor="middle" style="font-size:8px">✗</text>
+              <text x="14" y="157" style="font-size:8px">orig ✓</text><text x="14" y="179" style="font-size:8px">orig ✗</text>
+              ${cell(44, 142, 'a')}${cell(74, 142, 'b', 1)}${cell(44, 164, 'c', 1)}${cell(74, 164, 'd')}
+              <text x="14" y="206" class="t-dim">only b and c count</text>
+            </g>
+          </svg>`,
+          cap: 'Checkpoint the agent mid-episode, force a different action and replay it many times. Paired outcomes go into McNemar\'s test, which separates one bad decision from a policy that fails however it is nudged.'
+        };
+      },
+
+      vla() {
+        const id = ++vzId;
+        const cam = (x, y, tx, ty, n) => {
+          const a = Math.atan2(ty - y, tx - x), s = 0.42, L = 64;
+          const p1 = [x + Math.cos(a - s) * L, y + Math.sin(a - s) * L], p2 = [x + Math.cos(a + s) * L, y + Math.sin(a + s) * L];
+          return `<g class="pop"><path d="M ${x} ${y} L ${p1[0].toFixed(1)} ${p1[1].toFixed(1)} L ${p2[0].toFixed(1)} ${p2[1].toFixed(1)} Z" fill="${COL.lemon}" opacity="0.45" stroke="#1E1B18" stroke-width="0.8" stroke-dasharray="2 2"/>
+            <rect x="${x - 9}" y="${y - 7}" width="18" height="14" fill="#1E1B18"/><circle cx="${x}" cy="${y}" r="3.5" fill="${COL.card}"/>
+            <circle class="rec" cx="${x + 6}" cy="${y - 4}" r="1.8" fill="${COL.terracotta}"/>
+            <text x="${x}" y="${y + (y < 100 ? -12 : 20)}" text-anchor="middle" class="t-dim">cam ${n}</text></g>`;
+        };
+        const arm = (bx, by, pts, cls) => `<g class="${cls}" style="transform-origin:${bx}px ${by}px">
+            <polyline points="${[[bx, by], ...pts].map(p => p.join(',')).join(' ')}" fill="none" stroke="#1E1B18" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+            <polyline points="${[[bx, by], ...pts].map(p => p.join(',')).join(' ')}" fill="none" stroke="${COL.apricot}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+            ${pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.4" fill="${COL.card}" stroke="#1E1B18" stroke-width="1.2"/>`).join('')}</g>`;
+        return {
+          title: 'Top view of the rig',
+          controls: '<span class="label">schematic</span>',
+          body: `<svg class="vz" viewBox="0 0 360 226" role="img" aria-label="Top view: two robot arms either side of a table, four cameras around it">${VZ.defs(id)}
+            <g class="pop"><rect x="93" y="53" width="180" height="124" fill="#1E1B18"/><rect x="90" y="50" width="180" height="124" fill="${COL.sand}" stroke="#1E1B18" stroke-width="1.2"/></g>
+            <g class="pop"><circle cx="180" cy="112" r="24" fill="${COL.card}" stroke="#1E1B18" stroke-width="1.2"/><circle cx="180" cy="112" r="15" fill="none" stroke="#1E1B18" stroke-width="0.8" stroke-dasharray="2 2"/>
+            <rect x="146" y="94" width="5" height="36" fill="${COL.card}" stroke="#1E1B18"/><rect x="210" y="94" width="5" height="36" fill="${COL.card}" stroke="#1E1B18"/>
+            <circle cx="232" cy="78" r="9" fill="${COL.seafoam}" stroke="#1E1B18" stroke-width="1.2"/></g>
+            <text x="98" y="64" class="t-dim">table setting</text>
+            ${arm(40, 112, [[86, 92], [132, 108]], 'arm-a')}
+            ${arm(320, 112, [[274, 132], [226, 116]], 'arm-b')}
+            <g class="pop"><rect x="26" y="98" width="28" height="28" fill="#1E1B18"/><text x="40" y="142" text-anchor="middle" class="t-dim">SO-101</text>
+            <rect x="306" y="98" width="28" height="28" fill="#1E1B18"/><text x="320" y="142" text-anchor="middle" class="t-dim">SO-101</text></g>
+            ${cam(70, 24, 180, 112, 1)}${cam(290, 24, 180, 112, 2)}${cam(70, 202, 180, 112, 3)}${cam(290, 202, 180, 112, 4)}
+          </svg>`,
+          cap: 'Two SO-101 arms set a table using contact-based grasping only, while four synchronised cameras record every demonstration in LeRobot v3 format.'
+        };
+      },
+
+      genresist() {
+        const id = ++vzId;
+        const seq = 'ATGCGTACCGTTAGCCATGGCTAAGTCGATCCGTA';
+        const nodes = [[44, 92], [96, 72], [74, 132], [140, 104], [124, 166], [178, 70], [186, 146]];
+        const edges = [[0, 1, 2.6], [0, 2, 1], [1, 3, 1.6], [2, 3, 3.2], [2, 4, 1], [3, 5, 1.2], [3, 6, 2.8], [4, 6, 1.4], [1, 5, 1]];
+        const km = ['ATGCG', 'TGCGT', 'GCGTA', 'CGTAC', 'GTACC', 'TACCG', 'ACCGT'];
+        return {
+          title: 'Genome to prediction',
+          controls: '<span class="label">k = 5</span>',
+          body: `<svg class="vz" viewBox="0 0 360 226" role="img" aria-label="A genome sequence cut into k-mers, built into a graph, passed to a graph attention network">${VZ.defs(id)}
+            <text x="14" y="14" class="t-dim">genome</text>
+            <text x="14" y="34" style="font-size:11px;letter-spacing:0.6px">${seq}</text>
+            <rect class="kmer-win" x="12" y="21" width="35" height="18" fill="${COL.lemon}" fill-opacity="0.55" stroke="#1E1B18" stroke-width="1.2" style="--run:95px"/>
+            ${VZ.arrow('M 100 44 L 100 62', id)}
+            ${edges.map((e, i) => `<line class="pop" x1="${nodes[e[0]][0]}" y1="${nodes[e[0]][1]}" x2="${nodes[e[1]][0]}" y2="${nodes[e[1]][1]}" stroke="${e[2] > 2.5 ? COL.terracotta : '#1E1B18'}" stroke-width="${e[2]}" style="transition-delay:${0.05 * i}s"/>`).join('')}
+            ${nodes.map((n, i) => `<g class="pop" style="transition-delay:${0.3 + 0.06 * i}s"><rect x="${n[0] - 18}" y="${n[1] - 8}" width="36" height="16" fill="${COL.card}" stroke="#1E1B18" stroke-width="1.1"/><text x="${n[0]}" y="${n[1] + 3}" text-anchor="middle" style="font-size:8px">${km[i]}</text></g>`).join('')}
+            <text x="14" y="206" class="t-dim">k-mer graph · thick red edges = high attention</text>
+            ${VZ.arrow('M 206 112 L 232 112', id)}
+            ${VZ.box(236, 92, 46, 40, COL.plum, '<tspan fill="#FAF6EE">GAT</tspan>', '')}
+            ${VZ.arrow('M 285 112 L 296 112', id)}
+            <g class="pop" style="transition-delay:0.8s">
+              <circle cx="326" cy="112" r="24" fill="none" stroke="${COL.cream}" stroke-width="8"/>
+              <circle cx="326" cy="112" r="24" fill="none" stroke="${COL.forest}" stroke-width="8" pathLength="100" stroke-dasharray="83 100" transform="rotate(-90 326 112)"/>
+              <circle cx="326" cy="112" r="28" fill="none" stroke="#1E1B18" stroke-width="1"/><circle cx="326" cy="112" r="20" fill="none" stroke="#1E1B18" stroke-width="1"/>
+              <text x="326" y="116" text-anchor="middle" class="t-serif">83%</text>
+              <text x="326" y="152" text-anchor="middle" class="t-dim">accuracy</text>
+            </g>
+          </svg>`,
+          cap: 'Each genome is cut into overlapping k-mers and linked into a graph. A graph attention network reads the graph and predicts resistance genes, trained on NCBI and CARD data.'
+        };
+      }
+    };
+
+    // Papers
+    const STRESS = [
+      ['Out-of-domain data', 'Align on one corpus, test the merged model on another.',
+        '<path class="ln" d="M4 54 C 26 54, 30 10, 46 10 C 62 10, 66 54, 88 54"/><path class="ln-r" d="M32 54 C 54 54, 58 18, 74 18 C 90 18, 94 54, 116 54"/>'],
+      ['Different depths', 'Pad the shallower model with identity blocks before aligning.',
+        [0, 1, 2].map(i => `<rect x="18" y="${44 - i * 14}" width="34" height="11" fill="#F2A7B5" stroke="#1E1B18"/>`).join('') +
+        [3, 4].map(i => `<rect x="18" y="${44 - i * 14}" width="34" height="11" fill="none" stroke="#1E1B18" stroke-dasharray="2 2"/>`).join('') +
+        [0, 1, 2, 3, 4].map(i => `<rect x="70" y="${44 - i * 14}" width="34" height="11" fill="#9DC183" stroke="#1E1B18"/>`).join('')],
+      ['Regularised matching', 'Weight matching with a penalty, to keep the permutation well behaved.',
+        Array.from({ length: 25 }, (_, k) => { const r = Math.floor(k / 5), c = k % 5, on = [1, 3, 0, 4, 2][r] === c; return `<rect x="${36 + c * 10}" y="${6 + r * 10}" width="10" height="10" fill="${on ? '#1E1B18' : '#FAF6EE'}" stroke="#1E1B18" stroke-width="0.6"/>`; }).join('')],
+      ['Adversarial endpoints', 'Endpoints picked to make the path between them as hard as possible.',
+        '<path class="ln" d="M4 30 C 20 58, 36 58, 50 40 L 60 6 L 70 40 C 84 58, 100 58, 116 30"/><circle cx="27" cy="51" r="3.5" fill="#9DC183" stroke="#1E1B18"/><circle cx="93" cy="51" r="3.5" fill="#9DC183" stroke="#1E1B18"/>']
+    ];
+    $('#paper-list').innerHTML = PAPERS.map(p => `
+      <article class="paper reveal">
+        <div class="meta">
+          ${p.status ? `<span class="venue-badge">${esc(p.status)}</span>` : ''}
+          <span class="label">${esc(p.venue)}</span>
+        </div>
+        <div class="body">
+          <h3>${esc(p.title)}</h3>
+          <p class="authors">${p.authors}</p>
+          ${p.body.map(t => `<p>${t}</p>`).join('')}
+          ${p.landscape ? landscapeHTML() : ''}
+          ${p.stress ? `<div class="stress printed">${STRESS.map(s => `<div><svg class="vz" viewBox="0 0 120 60" aria-hidden="true">${s[2]}</svg><h5>${s[0]}</h5><p>${s[1]}</p></div>`).join('')}</div>
+            <div class="stress-foot">Tested on Vision Transformers and GPT-2.</div>` : ''}
+          <div class="links-row">${linkBtns(p.links)}</div>
+        </div>
+      </article>`).join('');
+
+    function landscapeHTML() {
+      return `
+      <div class="landscape printed">
+        <div class="ls-stage" id="ls-stage">
+          <canvas id="ls-canvas" aria-label="3D loss surface around two models, with the straight path between them"></canvas>
+          <span class="fig-tag">FIG. 2 · LOSS BETWEEN TWO MODELS</span>
+          <span class="drag-tag">drag to turn</span>
+        </div>
+        <div class="ls-side">
+          <div class="head">
+            <span class="state" id="ls-state" style="color:var(--accent)">Naive average: a ridge in the middle</span>
+            <button class="toggle" id="ls-toggle" type="button" aria-pressed="false">Align weights</button>
+          </div>
+          <canvas id="ls-profile" aria-label="Loss along the straight line from model A to model B"></canvas>
+          <div class="gauge">
+            <div class="row"><span>barrier left</span><b id="ls-pct">100%</b></div>
+            <div class="track"><div class="fill" id="ls-fill" style="width:100%"></div></div>
+            <div class="row"><span>schematic surface</span><span>numbers from the paper ↓</span></div>
+          </div>
+          <div class="ls-figs">
+            <div><span class="n">90.1–94.6%</span><span class="k">of the naive barrier removed</span></div>
+            <div><span class="n">0.098–0.244</span><span class="k">nats left over</span></div>
+            <div><span class="n">3</span><span class="k">corpora, GPT-2</span></div>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    // Projects
+    const vizState = {};
+    $('#project-list').innerHTML = PROJECTS.map((p, i) => {
+      const v = p.viz && VIZ[p.viz] ? VIZ[p.viz]() : null;
+      if (v) vizState[i] = v;
+      return `
+      <article class="project">
+        <header class="plate-head">
+          <div>
+            <h3>${esc(p.title)}</h3>
+            <p class="sub">${esc(p.sub)}</p>
+          </div>
+          <div class="plate-meta">
+            ${p.stamp ? `<span class="stamp">${esc(p.stamp)}</span>` : ''}
+            <span class="yr">${esc(p.year)}</span>
+          </div>
+        </header>
+        <div class="plate-text">
+          <p>${esc(p.body)}</p>
+          ${p.figures ? `<div class="figures">${p.figures.map(f => `<div class="figure"><span class="n" data-count>${esc(f[0])}</span><span class="k">${esc(f[1])}</span></div>`).join('')}</div>` : ''}
+          <div class="tags">${p.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+          <div class="links-row">${linkBtns(p.links)}</div>
+        </div>
+        <div class="plate-art">
+        ${v ? `<div class="viz printed tilt" data-viz="${i}">
+          <div class="viz-head"><span class="label">${esc(v.title)}</span>${v.controls}</div>
+          <div class="viz-body">${v.body}</div>
+          <div class="viz-cap">${v.caps ? v.caps.MAC : v.cap}</div>
+        </div>` : p.image ? `<div class="viz printed tilt">
+          <div class="viz-head"><span class="label">${esc(p.image.label)}</span></div>
+          <div class="viz-body"><img src="${esc(p.image.src)}" alt="${esc(p.image.cap)}" loading="lazy"></div>
+          <div class="viz-cap">${esc(p.image.cap)}</div>
+        </div>` : ''}
+        </div>
+      </article>`;
+    }).join('');
+    // Plates: each one pins under the header; the one being covered sinks and darkens.
+    (function plates() {
+      const items = [...$('#project-list').children];
+      const wide = window.matchMedia('(min-width: 1001px)');
+      function fit() {
+        const room = window.innerHeight - 60 - 40;
+        items.forEach(el => el.classList.toggle('unstuck', !wide.matches || el.offsetHeight > room));
+      }
+      function frame() {
+        for (let i = 0; i < items.length; i++) {
+          const el = items[i], next = items[i + 1];
+          let c = 0;
+          if (next && !REDUCED && !el.classList.contains('unstuck')) {
+            const a = el.getBoundingClientRect(), b = next.getBoundingClientRect();
+            c = Math.min(1, Math.max(0, (a.bottom - b.top) / a.height));
+          }
+          el.style.setProperty('--cover', c.toFixed(3));
+        }
+      }
+      let raf = 0;
+      const tick = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; frame(); }); };
+      fit(); frame();
+      window.addEventListener('scroll', tick, { passive: true });
+      window.addEventListener('resize', () => { fit(); tick(); });
+      window.addEventListener('load', () => { fit(); tick(); });
+    })();
+    document.querySelectorAll('.viz .seg button').forEach(b => b.addEventListener('click', () => {
+      const card = b.closest('.viz'), v = vizState[card.dataset.viz], k = b.dataset.v;
+      card.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      card.querySelectorAll('.vz-variant').forEach(s => s.classList.toggle('on', s.dataset.v === k));
+      card.querySelector('.viz-cap').innerHTML = v.caps[k];
+    }));
+
+    // Highlights
+    $('#timeline').innerHTML = HIGHLIGHTS.map(h => `
+      <div class="tl-item reveal">
+        <div class="pin"><span>${esc(h.year)}</span></div>
+        <article class="hl printed tilt${h.tall ? ' tall' : ''}">
+          ${h.image ? `<figure><img src="${esc(h.image)}" alt="${esc(h.title)}" loading="lazy" onerror="this.parentNode.remove()"></figure>` : ''}
+          <div class="in-hl">
+            ${h.kind ? `<span class="kind">${esc(h.kind)}</span>` : ''}
+            <h4>${esc(h.title)}</h4>
+            <p>${esc(h.text)}</p>
+            ${h.link ? `<a class="more" href="${esc(h.link)}" target="_blank" rel="noopener">${esc(h.linkLabel || 'See the post')} ↗</a>` : ''}
+          </div>
+        </article>
+      </div>`).join('');
+
+    // About: model card facts + the skill stack
+    $('#facts').innerHTML = FACTS.map(f => `<div class="fact"><span class="k">${f[0]}</span><span class="v">${f[1]}</span></div>`).join('');
+    const STACK_COLORS = [COL.rose, COL.apricot, COL.lemon, COL.sage, COL.seafoam];
+    const stackEl = $('#stack'), stackPanel = $('#stack-panel');
+    stackEl.innerHTML = SKILLS.map((s, i) => `
+      <button class="layer" type="button" role="tab" data-i="${i}" aria-selected="false" aria-controls="stack-panel"
+        style="--c:${STACK_COLORS[i % STACK_COLORS.length]};--base:translateY(${(SKILLS.length - 1 - i) * 66}px)">
+        <span class="f top"></span><span class="f side"></span>
+        <span class="f front"><b>${esc(s[0])}</b><i>${s[1].length}</i></span>
+      </button>`).join('');
+    function pickLayer(i, focus) {
+      stackEl.querySelectorAll('.layer').forEach((b, j) => { b.classList.toggle('on', j === i); b.setAttribute('aria-selected', String(j === i)); b.tabIndex = j === i ? 0 : -1; });
+      const s = SKILLS[i];
+      stackPanel.innerHTML = `<span class="label">Layer ${String(i + 1).padStart(2, '0')} of ${String(SKILLS.length).padStart(2, '0')}${i === 0 ? ' · the base' : ''}</span>
+        <h4>${esc(s[0])}</h4><div class="tags">${s[1].map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+        <div class="stack-keys">↑ ↓ to move through the layers</div>`;
+      if (focus) stackEl.querySelectorAll('.layer')[i].focus();
+    }
+    stackEl.addEventListener('click', (e) => { const b = e.target.closest('.layer'); if (b) pickLayer(+b.dataset.i); });
+    stackEl.addEventListener('keydown', (e) => {
+      const cur = +((document.activeElement.closest && document.activeElement.closest('.layer')) || { dataset: { i: 0 } }).dataset.i;
+      if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { e.preventDefault(); pickLayer(Math.min(SKILLS.length - 1, cur + 1), true); }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { e.preventDefault(); pickLayer(Math.max(0, cur - 1), true); }
+    });
+    pickLayer(SKILLS.length - 1);
+
+    // =====================================================================
+    // 3. LESSON DRAWER
+    // =====================================================================
+    function highlightPython(src) {
+      const re = /(#[^\n]*)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|\b(def|class|return|for|in|if|else|elif|import|from|as|with|lambda|None|True|False|not|and|or|while|is|self|super)\b|\b(\d+(?:\.\d+)?(?:e-?\d+)?)\b|\b([A-Za-z_]\w*)(?=\()/g;
+      let out = '', last = 0, m;
+      while ((m = re.exec(src))) {
+        out += esc(src.slice(last, m.index));
+        const t = esc(m[0]);
+        const cls = m[1] ? 'c' : m[2] ? 's' : m[3] ? 'k' : m[4] ? 'n' : 'f';
+        out += `<span class="${cls}">${t}</span>`;
+        last = re.lastIndex;
+      }
+      return out + esc(src.slice(last));
+    }
+
+    const drawer = $('#drawer'), scrim = $('#scrim'), drBody = $('#dr-body');
+    let openId = null, lastFocus = null;
+    const IN_3D = new Set(['tokens', 'embedding', 'positional', 'attention', 'addnorm', 'ffn', 'residual', 'lmhead', 'softmax', 'loss']);
+
+    function openLesson(id) {
+      const idx = LESSONS.findIndex(l => l.id === id);
+      if (idx < 0) return;
+      const l = LESSONS[idx];
+      if (!openId) lastFocus = document.activeElement;
+      openId = id;
+      $('#dr-color').style.background = l.color;
+      $('#dr-crumb').innerHTML = `<span class="sw" style="background:${l.color}"></span>Lesson ${String(idx + 1).padStart(2, '0')} of ${LESSONS.length}`;
+      drBody.innerHTML = `
+        <h2 id="dr-title">${esc(l.title)}</h2>
+        <p class="kicker">${esc(l.kicker)}</p>
+        <span class="shape-chip">${esc(l.shape)}</span>
+        ${l.body.map(p => `<p>${p}</p>`).join('')}
+        <div class="demo-note"><span class="label">In the model on this page</span>${esc(l.demo)}
+          ${IN_3D.has(l.id) ? `<br><button class="text-btn" type="button" id="dr-show">Show me in 3D</button>` : ''}
+        </div>
+        <div class="code-wrap">
+          <div class="code-head"><span class="label">PyTorch</span><button class="mini-btn" type="button" id="dr-copy">Copy</button></div>
+          <pre class="code"><code>${highlightPython(l.code)}</code></pre>
+        </div>
+        <div class="read-more">${l.post
+          ? `Full write-up: <a href="${esc(l.post)}" target="_blank" rel="noopener">read the post ↗</a>`
+          : 'A longer write-up with derivations and experiments is on the way.'}</div>`;
+      drBody.scrollTop = 0;
+
+      const prev = LESSONS[idx - 1], next = LESSONS[idx + 1];
+      $('#dr-prev').disabled = !prev; $('#dr-prev-t').textContent = prev ? prev.title : '';
+      $('#dr-next').disabled = !next; $('#dr-next-t').textContent = next ? next.title : '';
+
+      $('#dr-copy').addEventListener('click', (e) => {
+        const btn = e.currentTarget;
+        const done = () => { btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Copy'; }, 1400); };
+        if (navigator.clipboard) navigator.clipboard.writeText(l.code).then(done, () => {}); else done();
+      });
+      const show = $('#dr-show');
+      if (show) show.addEventListener('click', () => {
+        $('#lab').scrollIntoView({ behavior: 'smooth' });
+        if (window.innerWidth < 900) closeLesson(true);
+      });
+
+      drawer.classList.add('open');
+      scrim.classList.add('open');
+      Lab.focus(IN_3D.has(id) ? id : null);
+      try { history.replaceState(null, '', '#lesson/' + id); } catch (e) {}
+      setTimeout(() => $('#dr-close').focus({ preventScroll: true }), 50);
+    }
+
+    function closeLesson(keepFocus3D) {
+      if (!openId) return;
+      const id = openId;
+      openId = null;
+      drawer.classList.remove('open');
+      scrim.classList.remove('open');
+      Lab.focus(keepFocus3D && IN_3D.has(id) ? id : null);
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+      if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+    }
+
+    $('#dr-close').addEventListener('click', () => closeLesson(false));
+    scrim.addEventListener('click', () => closeLesson(false));
+    $('#dr-prev').addEventListener('click', () => { const i = LESSONS.findIndex(l => l.id === openId); if (i > 0) openLesson(LESSONS[i - 1].id); });
+    $('#dr-next').addEventListener('click', () => { const i = LESSONS.findIndex(l => l.id === openId); if (i < LESSONS.length - 1) openLesson(LESSONS[i + 1].id); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && openId) closeLesson(false);
+    });
+    document.addEventListener('click', (e) => {
+      const t = e.target.closest('[data-lesson]');
+      if (t) openLesson(t.getAttribute('data-lesson'));
+    });
+
+    // =====================================================================
+    // 4. A REAL LANGUAGE MODEL, TRAINED IN THE BROWSER
+    //    Character-level MLP (Bengio et al., 2003): 3 chars of context,
+    //    D-dim embeddings, one tanh hidden layer, softmax over the vocab.
+    //    Plain SGD with hand-derived gradients.
+    // =====================================================================
+    function mulberry32(a) {
+      return function () {
+        a |= 0; a = a + 0x6D2B79F5 | 0;
+        let t = Math.imul(a ^ a >>> 15, 1 | a);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
+    const Model = (function () {
+      const K = 3, D = 10, H = 64, B = 32;
+      let chars, stoi, V, data, rng;
+      let C, W1, b1, W2, b2, gC, gW1, gb1, gW2, gb2;
+      let step = 0, ema = null, history = [];
+      const x = new Float32Array(K * D), a = new Float32Array(H), hd = new Float32Array(H), da = new Float32Array(H);
+      const ctx = new Int32Array(K);
+      let logits, p;
+
+      function setCorpus(text) {
+        chars = Array.from(new Set(text)).sort();
+        V = chars.length;
+        stoi = new Map(chars.map((c, i) => [c, i]));
+        data = Int16Array.from(text, c => stoi.get(c));
+        logits = new Float32Array(V);
+        p = new Float32Array(V);
+      }
+      function randn() {
+        let u = 0;
+        while (u === 0) u = rng();
+        return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng());
+      }
+      function init(seed) {
+        rng = mulberry32(seed);
+        const s1 = (5 / 3) / Math.sqrt(K * D);
+        C = new Float32Array(V * D).map(() => randn());
+        W1 = new Float32Array(K * D * H).map(() => randn() * s1);
+        b1 = new Float32Array(H).map(() => randn() * 0.01);
+        W2 = new Float32Array(H * V).map(() => randn() * 0.01);
+        b2 = new Float32Array(V);
+        gC = new Float32Array(C.length); gW1 = new Float32Array(W1.length); gb1 = new Float32Array(H);
+        gW2 = new Float32Array(W2.length); gb2 = new Float32Array(V);
+        step = 0; ema = null; history = [];
+      }
+      function forward(c0, c1, c2) {
+        ctx[0] = c0; ctx[1] = c1; ctx[2] = c2;
+        for (let k = 0; k < K; k++) for (let i = 0; i < D; i++) x[k * D + i] = C[ctx[k] * D + i];
+        for (let j = 0; j < H; j++) a[j] = b1[j];
+        for (let kk = 0; kk < K * D; kk++) {
+          const xv = x[kk], row = kk * H;
+          for (let j = 0; j < H; j++) a[j] += xv * W1[row + j];
+        }
+        for (let j = 0; j < H; j++) hd[j] = Math.tanh(a[j]);
+        for (let v = 0; v < V; v++) logits[v] = b2[v];
+        for (let j = 0; j < H; j++) {
+          const hv = hd[j], row = j * V;
+          for (let v = 0; v < V; v++) logits[v] += hv * W2[row + v];
+        }
+        let mx = -Infinity;
+        for (let v = 0; v < V; v++) if (logits[v] > mx) mx = logits[v];
+        let sum = 0;
+        for (let v = 0; v < V; v++) { p[v] = Math.exp(logits[v] - mx); sum += p[v]; }
+        for (let v = 0; v < V; v++) p[v] /= sum;
+      }
+      function trainStep() {
+        gC.fill(0); gW1.fill(0); gb1.fill(0); gW2.fill(0); gb2.fill(0);
+        const N = data.length;
+        let loss = 0;
+        for (let b = 0; b < B; b++) {
+          const i = K + Math.floor(rng() * (N - K));
+          const y = data[i];
+          forward(data[i - 3], data[i - 2], data[i - 1]);
+          loss -= Math.log(p[y] + 1e-9);
+          // dL/dlogits = (p - onehot(y)) / B
+          p[y] -= 1;
+          for (let v = 0; v < V; v++) { p[v] /= B; gb2[v] += p[v]; }
+          for (let j = 0; j < H; j++) {
+            const hv = hd[j], row = j * V;
+            let dh = 0;
+            for (let v = 0; v < V; v++) { gW2[row + v] += hv * p[v]; dh += W2[row + v] * p[v]; }
+            da[j] = dh * (1 - hv * hv);
+            gb1[j] += da[j];
+          }
+          for (let kk = 0; kk < K * D; kk++) {
+            const xv = x[kk], row = kk * H;
+            let dx = 0;
+            for (let j = 0; j < H; j++) { gW1[row + j] += xv * da[j]; dx += W1[row + j] * da[j]; }
+            gC[ctx[(kk / D) | 0] * D + (kk % D)] += dx;
+          }
+        }
+        const lr = step < 3000 ? 0.2 : step < 12000 ? 0.08 : 0.03;
+        const upd = (P, G) => { for (let i = 0; i < P.length; i++) P[i] -= lr * G[i]; };
+        upd(C, gC); upd(W1, gW1); upd(b1, gb1); upd(W2, gW2); upd(b2, gb2);
+        step++;
+        const l = loss / B;
+        ema = ema === null ? l : 0.97 * ema + 0.03 * l;
+        if (step % 8 === 0) {
+          history.push(ema);
+          if (history.length > 500) history = history.filter((_, i) => i % 2 === 0);
+        }
+        return l;
+      }
+      function predict(c0, c1, c2) { forward(c0, c1, c2); return Float32Array.from(p); }
+      function sample(n, temp) {
+        let c0 = stoi.get(' '), c1 = stoi.get('t'), c2 = stoi.get('h');
+        let out = 'th';
+        for (let s = 0; s < n; s++) {
+          forward(c0, c1, c2);
+          let mx = -Infinity;
+          for (let v = 0; v < V; v++) if (logits[v] > mx) mx = logits[v];
+          let sum = 0;
+          for (let v = 0; v < V; v++) { p[v] = Math.exp((logits[v] - mx) / temp); sum += p[v]; }
+          let r = Math.random() * sum, nx = V - 1;
+          for (let v = 0; v < V; v++) { r -= p[v]; if (r <= 0) { nx = v; break; } }
+          out += chars[nx];
+          c0 = c1; c1 = c2; c2 = nx;
+        }
+        return out;
+      }
+      return {
+        setCorpus, init, trainStep, predict, sample,
+        embedding: (id) => C.subarray(id * D, id * D + D),
+        get chars() { return chars; }, get V() { return V; }, get data() { return data; },
+        get step() { return step; }, get loss() { return ema; }, get history() { return history; },
+        get params() { return C.length + W1.length + b1.length + W2.length + b2.length; },
+        D
+      };
+    })();
+
+    // Train on the text of the lessons themselves.
+    const corpus = LESSONS.map(l => l.body.join(' ') + ' ' + l.demo + ' ' + l.kicker).join(' ')
+      .replace(/<[^>]+>/g, ' ')
+      .toLowerCase()
+      .replace(/[’‘]/g, "'")
+      .replace(/[^a-z ,.']/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    Model.setCorpus(corpus);
+    let seed = 1337;
+    Model.init(seed);
+
+    // =====================================================================
+    // 5. THE 3D TRANSFORMER
+    // =====================================================================
+    const Lab = (function () {
+      const INK = '#1E1B18';
+      const PAL = {
+        cream: '#F1EADB', card: '#FAF6EE', table: '#E9E2D3', rose: '#F2A7B5', sage: '#9DC183',
+        tangerine: '#F28C38', forest: '#2F7D5B', plum: '#7B3F61', terracotta: '#C8553D',
+        chartreuse: '#B7CC3A', mustard: '#C9A227', lemon: '#F3E27B', apricot: '#F7B98A',
+        seafoam: '#7ED0B2', sand: '#E8D3A0', saffron: '#F2B632'
+      };
+      const T = 6, BW = 4.8, BD = 0.8;
+      const colX = (i) => (i - (T - 1) / 2) * 0.74;
+      const Y = { tok: 0.3, emb: 1.55, pos: 4.2, attn: 6.4, n1: 7.85, ffn: 9.05, n2: 10.45, lm: 12.05, sm: 13.35 };
+      const LOSS_POS = new THREE.Vector3(4.45, Y.sm, 0);
+      const DEFAULT_TARGET = new THREE.Vector3(-0.2, 7.25, 0);
+      const V3 = (x, y, z) => new THREE.Vector3(x, y, z || 0);
+
+      let renderer, scene, camera, canvas, stage, tip;
+      let ok = false, visible = true, focusId = null, hoverId = null;
+      const comps = {};
+      const pickables = [];
+      const raycaster = new THREE.Raycaster();
+      const ndc = new THREE.Vector2();
+
+      const view = {
+        yaw: 0.16, pitch: 0.1, dist: 28,
+        yawGoal: 0.16, pitchGoal: 0.1, distGoal: 28,
+        target: DEFAULT_TARGET.clone(), targetGoal: DEFAULT_TARGET.clone(),
+        fit: 28, shift: 0, lastInteract: -10
+      };
+
+      let tokenCubes = [], embCells = [], arcs = [], ffnUnits = [], bars = [], barLabels = [];
+      let fwdCurve, fwdCube, bwdCube, trail, lossCtx, lossTex;
+      const resPaths = [];
+      const charTexFace = new Map(), charTexBare = new Map();
+      const tmpColor = new THREE.Color();
+      const NEG = new THREE.Color(PAL.terracotta), MID = new THREE.Color('#F4EEE2'), POS = new THREE.Color(PAL.forest);
+      const FWD_E = new THREE.Color(PAL.forest), BWD_E = new THREE.Color(PAL.terracotta);
+      const BAR_COLORS = [PAL.cream, PAL.rose, PAL.sage, PAL.lemon, PAL.apricot, PAL.seafoam, PAL.sand, PAL.chartreuse];
+
+      // live-model window state
+      let pos = 0, cycleT = 0, lastCycle = -1;
+      const CYCLE = 3.6;
+
+      // ---------- printed textures ----------
+      function faceTexture(title, sub, bg, fg, w, h) {
+        const cw = 2048, ch = Math.max(64, Math.round(cw * h / w));
+        const c = document.createElement('canvas');
+        c.width = cw; c.height = ch;
+        const g = c.getContext('2d');
+        g.fillStyle = bg; g.fillRect(0, 0, cw, ch);
+        const inset = Math.min(24, ch * 0.09);
+        g.strokeStyle = fg; g.globalAlpha = 0.85; g.lineWidth = Math.max(5, ch * 0.028);
+        g.strokeRect(inset, inset, cw - 2 * inset, ch - 2 * inset);
+        g.globalAlpha = 1;
+        const tl = Math.min(44, ch * 0.2), tw = Math.max(5, ch * 0.026), ti = inset * 2.1;
+        g.fillStyle = fg;
+        g.fillRect(ti, ti, tl, tw); g.fillRect(ti, ti, tw, tl);
+        g.fillRect(cw - ti - tl, ti, tl, tw); g.fillRect(cw - ti - tw, ti, tw, tl);
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        let size = Math.round(sub ? ch * 0.4 : ch * 0.5);
+        const setTitle = () => { g.font = `700 ${size}px "Fraunces", Georgia, serif`; };
+        setTitle();
+        while (g.measureText(title).width > cw * 0.82 && size > 12) { size -= 4; setTitle(); }
+        g.fillText(title, cw / 2, sub ? ch * 0.41 : ch * 0.54);
+        if (sub) {
+          let s2 = Math.round(Math.min(ch * 0.19, 68));
+          g.font = `600 ${s2}px "IBM Plex Mono", monospace`;
+          g.globalAlpha = 0.92;
+          g.fillText(sub, cw / 2, ch * 0.76);
+          g.globalAlpha = 1;
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 8;
+        return tex;
+      }
+
+      function plateTexture(text, w, h, bg, fg, wave) {
+        const cw = 1024, ch = Math.max(48, Math.round(cw * h / w));
+        const c = document.createElement('canvas');
+        c.width = cw; c.height = ch;
+        const g = c.getContext('2d');
+        g.fillStyle = bg; g.fillRect(0, 0, cw, ch);
+        g.strokeStyle = fg; g.lineWidth = Math.max(5, ch * 0.05);
+        g.strokeRect(4, 4, cw - 8, ch - 8);
+        g.fillStyle = fg;
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        let size = Math.round(wave ? ch * 0.2 : ch * 0.46);
+        g.font = `600 ${size}px "IBM Plex Mono", monospace`;
+        while (g.measureText(text).width > cw * 0.86 && size > 10) { size -= 2; g.font = `600 ${size}px "IBM Plex Mono", monospace`; }
+        g.fillText(text, cw / 2, wave ? ch * 0.27 : ch * 0.53);
+        if (wave) {
+          g.strokeStyle = PAL.plum; g.lineWidth = ch * 0.035;
+          for (let k = 0; k < 2; k++) {
+            g.beginPath();
+            for (let x = 70; x <= cw - 70; x += 6) {
+              const fq = k === 0 ? 0.018 : 0.045;
+              const yy = ch * (k === 0 ? 0.58 : 0.8) + Math.sin(x * fq) * ch * 0.08;
+              x === 70 ? g.moveTo(x, yy) : g.lineTo(x, yy);
+            }
+            g.globalAlpha = k === 0 ? 1 : 0.55;
+            g.stroke();
+          }
+          g.globalAlpha = 1;
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 8;
+        return tex;
+      }
+
+      function charTexture(ch, withFace) {
+        const cache = withFace ? charTexFace : charTexBare;
+        if (cache.has(ch)) return cache.get(ch);
+        const c = document.createElement('canvas');
+        c.width = c.height = 128;
+        const g = c.getContext('2d');
+        if (withFace) {
+          g.fillStyle = PAL.card; g.fillRect(0, 0, 128, 128);
+          g.strokeStyle = INK; g.lineWidth = 6; g.strokeRect(10, 10, 108, 108);
+        }
+        g.fillStyle = INK; g.strokeStyle = INK;
+        if (ch === ' ') {
+          g.lineWidth = 7;
+          g.beginPath(); g.moveTo(36, 62); g.lineTo(36, 82); g.lineTo(92, 82); g.lineTo(92, 62); g.stroke();
+        } else {
+          g.font = '700 76px "Fraunces", Georgia, serif';
+          g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.fillText(ch, 64, 64);
+        }
+        const t = new THREE.CanvasTexture(c);
+        t.anisotropy = 4;
+        cache.set(ch, t);
+        return t;
+      }
+
+      // ---------- geometry helpers ----------
+      function makeComp(id) {
+        const g = new THREE.Group();
+        scene.add(g);
+        const c = { id, group: g, lineMat: new THREE.LineBasicMaterial({ color: INK, transparent: true }), flash: [], dim: 1, lift: 0 };
+        comps[id] = c;
+        return c;
+      }
+      function own(c, obj, flashY) {
+        obj.traverse((o) => { if (o.isMesh) { o.userData.comp = c.id; pickables.push(o); } });
+        if (flashY !== undefined) c.flash.push({ mesh: obj, y: flashY });
+        c.group.add(obj);
+        return obj;
+      }
+      function phys(color, extra) {
+        return new THREE.MeshPhysicalMaterial(Object.assign({ color, roughness: 0.55, clearcoat: 0.08, clearcoatRoughness: 0.4 }, extra || {}));
+      }
+      function printedBox(w, h, d, faceTex, sideColor, lineMat) {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        const side = phys(sideColor);
+        const face = phys('#FFFFFF', { map: faceTex, roughness: 0.52 });
+        const m = new THREE.Mesh(geo, [side, side, side, side, face, side]);
+        m.castShadow = true; m.receiveShadow = true;
+        m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), lineMat || new THREE.LineBasicMaterial({ color: INK })));
+        return m;
+      }
+      function slab(c, title, sub, color, fg, w, h, y) {
+        const m = printedBox(w, h, BD, faceTexture(title, sub, color, fg, w, h), color, c.lineMat);
+        m.position.set(0, y, 0);
+        return own(c, m, y);
+      }
+      function plate(text, w, h, bg, fg, wave) {
+        return printedBox(w, h, 0.07, plateTexture(text, w, h, bg, fg, wave), bg);
+      }
+      function tubeArrow(points, radius, cone, color) {
+        const group = new THREE.Group();
+        const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
+        const mat = phys(color || INK, { roughness: 0.6, clearcoat: 0.05 });
+        const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(12, points.length * 18), radius, 12, false), mat);
+        tube.castShadow = true;
+        group.add(tube);
+        if (cone) {
+          const end = points[points.length - 1], prev = curve.getPointAt(0.97);
+          const dir = new THREE.Vector3().subVectors(end, prev).normalize();
+          const coneMesh = new THREE.Mesh(new THREE.ConeGeometry(radius * 2.6, radius * 5, 16), mat);
+          coneMesh.position.copy(end).addScaledVector(dir, -radius * 2.2);
+          coneMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+          coneMesh.castShadow = true;
+          group.add(coneMesh);
+        }
+        group.userData.curve = curve;
+        return group;
+      }
+      function vArrow(y0, y1, x, r) {
+        const a = tubeArrow([V3(x || 0, y0), V3(x || 0, y1)], r || 0.06, true);
+        scene.add(a);
+        return a;
+      }
+
+      // ---------- the maquette ----------
+      function build() {
+        const zb = -0.56;
+
+        // the board catches shadows; the CSS behind it is the drafting table
+        const board = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: 0.17 }));
+        board.position.set(0, 7.5, -0.6);
+        board.receiveShadow = true;
+        scene.add(board);
+
+        // dimension lines
+        const dm = new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: 0.28 });
+        scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([
+          V3(-6.3, -0.2, zb), V3(-6.3, 16.4, zb), V3(-6.5, -0.2, zb), V3(-6.1, -0.2, zb), V3(-6.5, 16.4, zb), V3(-6.1, 16.4, zb),
+          V3(-5.8, 17.0, zb), V3(6.0, 17.0, zb), V3(-5.8, 16.8, zb), V3(-5.8, 17.2, zb), V3(6.0, 16.8, zb), V3(6.0, 17.2, zb)
+        ]), dm));
+
+        // N× frame: translucent paper slab + dashed outline + tag
+        const fx0 = -3.6, fx1 = 3.45, fy0 = 4.82, fy1 = 11.17;
+        const frameSlab = new THREE.Mesh(new THREE.BoxGeometry(fx1 - fx0, fy1 - fy0, 0.1),
+          new THREE.MeshPhysicalMaterial({ color: PAL.card, roughness: 0.85, transparent: true, opacity: 0.6 }));
+        frameSlab.position.set((fx0 + fx1) / 2, (fy0 + fy1) / 2, -0.5);
+        frameSlab.receiveShadow = true;
+        scene.add(frameSlab);
+        const frame = new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+          V3(fx0, fy0, -0.42), V3(fx1, fy0, -0.42), V3(fx1, fy1, -0.42), V3(fx0, fy1, -0.42), V3(fx0, fy0, -0.42)
+        ]), new THREE.LineDashedMaterial({ color: INK, dashSize: 0.3, gapSize: 0.18 }));
+        frame.computeLineDistances();
+        scene.add(frame);
+        const nTag = plate('× N blocks', 1.9, 0.44, PAL.cream, INK);
+        nTag.position.set(fx0 + 1.05, fy1 + 0.32, -0.38);
+        scene.add(nTag);
+
+        const fig = plate('FIG. 1 · A DECODER-ONLY TRANSFORMER', 5.4, 0.44, INK, PAL.cream);
+        fig.position.set(0, -0.72, -0.35);
+        scene.add(fig);
+
+        // --- tokens
+        const ct = makeComp('tokens');
+        for (let i = 0; i < T; i++) {
+          const geo = new THREE.BoxGeometry(0.56, 0.56, 0.56);
+          const side = phys(PAL.cream);
+          const face = phys('#FFFFFF', { map: charTexture('a', true) });
+          const m = new THREE.Mesh(geo, [side, side, side, side, face, side]);
+          m.position.set(colX(i), Y.tok, 0);
+          m.castShadow = true;
+          m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), ct.lineMat));
+          own(ct, m, Y.tok);
+          tokenCubes.push({ mesh: m, face, side });
+          scene.add(tubeArrow([V3(colX(i), 0.62), V3(colX(i), 1.08)], 0.032, true));
+        }
+
+        // --- token embedding + live vectors standing on top of it
+        const ce = makeComp('embedding');
+        slab(ce, 'Token Embedding', 'lookup · vocab × ' + Model.D, PAL.rose, INK, BW, 0.9, Y.emb);
+        for (let i = 0; i < T; i++) {
+          const col = [];
+          for (let k = 0; k < Model.D; k++) {
+            const geo = new THREE.BoxGeometry(0.4, 0.085, 0.4);
+            const m = new THREE.Mesh(geo, phys('#F4EEE2', { roughness: 0.6 }));
+            m.position.set(colX(i), 2.08 + k * 0.095, 0);
+            m.castShadow = true;
+            own(ce, m);
+            col.push(m);
+          }
+          embCells.push(col);
+        }
+        vArrow(3.04, 3.62);
+
+        // --- positional encoding: ⊕ ring fed from a drafted sine plate
+        const cp = makeComp('positional');
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.12, 20, 48), phys(INK, { roughness: 0.5, clearcoat: 0.1 }));
+        ring.position.set(0, Y.pos, 0);
+        ring.castShadow = true;
+        own(cp, ring, Y.pos);
+        const diskGeo = new THREE.CylinderGeometry(0.33, 0.33, 0.16, 32);
+        diskGeo.rotateX(Math.PI / 2);
+        const disk = new THREE.Mesh(diskGeo, phys(PAL.cream, { roughness: 0.6 }));
+        disk.position.copy(ring.position);
+        own(cp, disk);
+        const plusMat = phys(INK);
+        const ph = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 0.2), plusMat);
+        const pv = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.38, 0.2), plusMat);
+        ph.position.copy(ring.position); pv.position.copy(ring.position);
+        own(cp, ph); own(cp, pv);
+        own(cp, tubeArrow([V3(-2.78, Y.pos), V3(-0.58, Y.pos)], 0.055, true));
+        const pePlate = plate('POSITIONAL ENCODING', 2.5, 1.0, PAL.lemon, INK, true);
+        pePlate.position.set(-4.05, Y.pos, 0);
+        own(cp, pePlate, Y.pos);
+
+        // stem from ⊕ to the Q/K/V fan, with the residual branch point
+        scene.add(tubeArrow([V3(0, 4.66), V3(0, 4.98)], 0.06, false));
+
+        // --- masked multi-head attention, fed by Q, K, V
+        const ca = makeComp('attention');
+        [['Q', -1.3], ['K', 0], ['V', 1.3]].forEach(([lbl, x]) => {
+          own(ca, tubeArrow([V3(0, 4.98), V3(x * 0.6, 5.2), V3(x, 5.38), V3(x, 5.8)], 0.045, true));
+          const tag = plate(lbl, 0.42, 0.36, PAL.card, INK);
+          tag.position.set(x + 0.32, 5.5, 0.06);
+          own(ca, tag);
+        });
+        slab(ca, 'Masked Multi-Head Attention', 'causal · softmax(QKᵀ/√d) · V', PAL.terracotta, PAL.card, BW, 1.15, Y.attn);
+        const top = Y.attn + 0.58;
+        for (let j = 1; j < T; j++) {
+          for (let i = 0; i < j; i++) {
+            const xi = colX(i) * 1.05, xj = colX(j) * 1.05, h = 0.1 + 0.055 * (j - i);
+            const curve = new THREE.CatmullRomCurve3([V3(xj, top, 0.18), V3((xi + xj) / 2, top + h, 0.18), V3(xi, top, 0.18)]);
+            const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.02, 6, false),
+              new THREE.MeshBasicMaterial({ color: PAL.plum, transparent: true, opacity: 0.2, depthWrite: false }));
+            ca.group.add(m);
+            arcs.push({ mesh: m, i, j, w: 0 });
+          }
+        }
+
+        // --- add & norm, feed-forward
+        const cn = makeComp('addnorm');
+        slab(cn, 'Add & Norm', 'LayerNorm(x + sublayer(x))', PAL.mustard, INK, BW, 0.62, Y.n1);
+        slab(cn, 'Add & Norm', 'LayerNorm(x + sublayer(x))', PAL.mustard, INK, BW, 0.62, Y.n2);
+        const cf = makeComp('ffn');
+        const ffW = BW + 0.4;
+        slab(cf, 'Feed Forward', 'd → 4d → d · GELU', PAL.chartreuse, INK, ffW, 1.15, Y.ffn);
+        for (let r = 0; r < 2; r++) {
+          for (let u = 0; u < 13; u++) {
+            const m = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), phys('#F4EEE2', { roughness: 0.4 }));
+            m.position.set(-ffW / 2 + 0.35 + u * ((ffW - 0.7) / 12), Y.ffn + 0.58 + 0.05, r === 0 ? -0.18 : 0.16);
+            m.castShadow = true;
+            cf.group.add(m);
+            ffnUnits.push({ mesh: m, on: false });
+          }
+        }
+        vArrow(Y.attn + 0.59, Y.n1 - 0.32);
+        scene.add(tubeArrow([V3(0, Y.n1 + 0.31), V3(0, 8.3)], 0.06, false));
+        vArrow(8.3, Y.ffn - 0.59);
+        vArrow(Y.ffn + 0.59, Y.n2 - 0.32);
+
+        // --- residual connections loop around each sublayer
+        const cr = makeComp('residual');
+        const r1 = [V3(0, 4.98), V3(-1.6, 5.02), V3(-2.9, 5.35), V3(-3.18, 6.4), V3(-3.0, 7.55), V3(-2.44, Y.n1)];
+        const r2 = [V3(0, 8.3), V3(-1.6, 8.32), V3(-2.9, 8.55), V3(-3.18, 9.4), V3(-3.0, 10.15), V3(-2.44, Y.n2)];
+        [r1, r2].forEach((pts) => {
+          const a = tubeArrow(pts, 0.065, true);
+          own(cr, a);
+          const rev = new THREE.CatmullRomCurve3(pts.slice().reverse().map(p => V3(p.x, p.y, 0.12)), false, 'centripetal');
+          resPaths.push({ curve: rev, yTop: pts[pts.length - 1].y, yBot: pts[0].y });
+        });
+        [4.98, 8.3].forEach((yy) => {
+          const dot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), phys(INK));
+          dot.position.set(0, yy, 0);
+          own(cr, dot, yy);
+        });
+
+        // --- linear (LM head) and softmax
+        vArrow(Y.n2 + 0.31, Y.lm - 0.41);
+        const cl = makeComp('lmhead');
+        slab(cl, 'Linear', 'LM head · d → vocab', PAL.plum, PAL.card, BW, 0.8, Y.lm);
+        vArrow(Y.lm + 0.41, Y.sm - 0.41);
+        const cs = makeComp('softmax');
+        slab(cs, 'Softmax', 'next-character probabilities', PAL.sand, INK, BW, 0.8, Y.sm);
+        const barBase = Y.sm + 0.4;
+        for (let k = 0; k < 8; k++) {
+          const geo = new THREE.BoxGeometry(0.4, 1, 0.4);
+          geo.translate(0, 0.5, 0);
+          const m = new THREE.Mesh(geo, phys(BAR_COLORS[k]));
+          m.position.set((k - 3.5) * 0.56, barBase, 0);
+          m.scale.y = 0.05;
+          m.castShadow = true;
+          m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), cs.lineMat));
+          own(cs, m);
+          bars.push({ mesh: m, h: 0.05, goal: 0.05 });
+          const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.36),
+            new THREE.MeshBasicMaterial({ map: charTexture('a', false), transparent: true, depthWrite: false }));
+          cs.group.add(lab);
+          barLabels.push(lab);
+        }
+
+        // --- loss card to the right of softmax
+        scene.add(tubeArrow([V3(BW / 2 + 0.02, Y.sm), V3(LOSS_POS.x - 1.2, Y.sm)], 0.055, true));
+        const cx = makeComp('loss');
+        const lc = document.createElement('canvas');
+        lc.width = 1024; lc.height = 468;
+        lossCtx = lc.getContext('2d');
+        lossTex = new THREE.CanvasTexture(lc);
+        lossTex.anisotropy = 8;
+        const lossBox = printedBox(2.4, 1.1, 0.22, lossTex, PAL.card, cx.lineMat);
+        lossBox.position.copy(LOSS_POS);
+        own(cx, lossBox, Y.sm);
+
+        // --- data cubes: forward (green) and gradient (terracotta)
+        fwdCurve = new THREE.CatmullRomCurve3([
+          V3(0, 0.62, 0.55), V3(0, 1.55, 0.55), V3(0, 3.3, 0.55), V3(0, 4.2, 0.55), V3(0, 4.98, 0.55),
+          V3(0, 6.4, 0.55), V3(0, 7.85, 0.55), V3(0, 8.3, 0.55), V3(0, 9.05, 0.55), V3(0, 10.45, 0.55),
+          V3(0, 11.25, 0.55), V3(0, 12.05, 0.55), V3(0, 12.9, 0.55), V3(0.3, 13.3, 0.55), V3(1.8, 13.35, 0.55), V3(LOSS_POS.x - 1.25, 13.35, 0.55)
+        ], false, 'centripetal');
+        const cubeGeo = new THREE.BoxGeometry(0.26, 0.26, 0.26);
+        fwdCube = new THREE.Mesh(cubeGeo, phys(PAL.forest, { roughness: 0.4, clearcoat: 0.15 }));
+        bwdCube = new THREE.Mesh(cubeGeo, phys(PAL.terracotta, { roughness: 0.4, clearcoat: 0.15 }));
+        [fwdCube, bwdCube].forEach((m) => {
+          m.add(new THREE.LineSegments(new THREE.EdgesGeometry(cubeGeo), new THREE.LineBasicMaterial({ color: INK })));
+          m.castShadow = true;
+          m.visible = false;
+          scene.add(m);
+        });
+        resPaths.forEach((rp) => {
+          const g = new THREE.BoxGeometry(0.2, 0.2, 0.2);
+          const m = new THREE.Mesh(g, phys(PAL.terracotta, { roughness: 0.45 }));
+          m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: INK })));
+          m.castShadow = true;
+          m.visible = false;
+          scene.add(m);
+          rp.cube = m;
+        });
+        trail = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: PAL.forest, transparent: true, opacity: 0.9 }));
+        scene.add(trail);
+      }
+
+      function drawLossCard(ch, val) {
+        const g = lossCtx, w = 1024, h = 468;
+        g.fillStyle = PAL.card; g.fillRect(0, 0, w, h);
+        g.strokeStyle = INK; g.lineWidth = 12; g.strokeRect(6, 6, w - 12, h - 12);
+        g.fillStyle = INK; g.fillRect(6, 6, w - 12, 108);
+        g.fillStyle = PAL.cream;
+        g.font = '600 50px "IBM Plex Mono", monospace';
+        g.textAlign = 'left'; g.textBaseline = 'middle';
+        g.fillText('CROSS-ENTROPY', 44, 62);
+        g.fillStyle = INK;
+        g.font = '700 104px "Fraunces", Georgia, serif';
+        g.fillText(val.toFixed(2), 44, 236);
+        g.font = '500 44px "IBM Plex Mono", monospace';
+        g.fillStyle = '#4B453E';
+        g.fillText('−log p(' + (ch === ' ' ? '␣' : ch) + ')  · live', 44, 372);
+        lossTex.needsUpdate = true;
+      }
+
+      function newCycle() {
+        const data = Model.data, chars = Model.chars;
+        pos = (pos + 1) % (data.length - T - 1);
+        const win = data.subarray(pos, pos + T);
+        tokenCubes.forEach((tc, i) => {
+          tc.face.map = charTexture(chars[win[i]], true);
+          tc.side.color.set(i >= T - 3 ? PAL.cream : '#DCD3C2');
+        });
+        const target = data[pos + T];
+        const pred = Model.predict(win[T - 3], win[T - 2], win[T - 1]);
+        const loss = -Math.log(pred[target] + 1e-9);
+        const order = Array.from(pred.keys()).sort((a, b) => pred[b] - pred[a]).slice(0, 8);
+        if (!order.includes(target)) order[7] = target;
+        order.sort((a, b) => pred[b] - pred[a]);
+        bars.forEach((bar, k) => {
+          const id = order[k];
+          bar.goal = 0.05 + pred[id] * 2.6;
+          bar.mesh.material.color.set(id === target ? PAL.terracotta : BAR_COLORS[k]);
+          barLabels[k].material.map = charTexture(chars[id], false);
+        });
+        drawLossCard(chars[target], loss);
+        // illustrative attention pattern: causal, recency-biased
+        const r = mulberry32(pos * 7919 + 1);
+        for (let j = 1; j < T; j++) {
+          const row = arcs.filter(a => a.j === j);
+          const s = row.map(a => Math.exp(2.2 * (r() - 0.5) + (a.i === j - 1 ? 1.2 : 0)));
+          const tot = s.reduce((x, y) => x + y, 0) + 0.8;
+          row.forEach((a, k) => { a.w = s[k] / tot; });
+        }
+        ffnUnits.forEach(u => { u.on = r() < 0.3; });
+      }
+
+      function resize() {
+        if (!ok) return;
+        const w = stage.clientWidth, h = stage.clientHeight;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+        view.fit = Math.max(8.1 / t, 5.9 / (t * camera.aspect));
+        if (!focusId) view.distGoal = view.fit;
+        camera.updateProjectionMatrix();
+      }
+
+      function pick(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+        raycaster.setFromCamera(ndc, camera);
+        const hit = raycaster.intersectObjects(pickables, false)[0];
+        return hit ? hit.object.userData.comp : null;
+      }
+
+      function setFocus(id) {
+        focusId = id && comps[id] ? id : null;
+        if (!ok) return;
+        if (!focusId) {
+          view.targetGoal.copy(DEFAULT_TARGET);
+          view.distGoal = view.fit;
+          return;
+        }
+        const bb = new THREE.Box3().setFromObject(comps[focusId].group);
+        const ctr = bb.getCenter(new THREE.Vector3());
+        const size = bb.getSize(new THREE.Vector3());
+        view.targetGoal.copy(ctr);
+        view.distGoal = Math.min(view.fit, Math.max(9, Math.max(size.x * 1.75, size.y * 2.2) + 4));
+      }
+
+      function showTip(id, x, y) {
+        if (!id) { tip.classList.remove('on'); return; }
+        const l = LESSONS.find(z => z.id === id);
+        tip.innerHTML = `<span class="label">Open lesson</span>${esc(l ? l.title : id)}`;
+        tip.style.transform = `translate(${x + 14}px, ${y + 14}px)`;
+        tip.classList.add('on');
+      }
+
+      function bindInput() {
+        let down = null;
+        canvas.addEventListener('pointerdown', (e) => {
+          down = { x: e.clientX, y: e.clientY, yaw: view.yawGoal, pitch: view.pitchGoal, moved: false, id: e.pointerId };
+        });
+        window.addEventListener('pointermove', (e) => {
+          if (down) {
+            const dx = e.clientX - down.x, dy = e.clientY - down.y;
+            if (!down.moved && Math.hypot(dx, dy) > 5) {
+              down.moved = true;
+              canvas.classList.add('dragging');
+              showTip(null);
+              try { canvas.setPointerCapture(down.id); } catch (err) {}
+            }
+            if (down.moved) {
+              view.yawGoal = Math.max(-0.9, Math.min(0.9, down.yaw - dx * 0.005));
+              view.pitchGoal = Math.max(-0.25, Math.min(0.7, down.pitch + dy * 0.004));
+              view.lastInteract = performance.now() / 1000;
+            }
+            return;
+          }
+          if (e.target !== canvas) {
+            if (hoverId) { hoverId = null; canvas.classList.remove('hovering'); showTip(null); }
+            return;
+          }
+          const id = pick(e.clientX, e.clientY);
+          hoverId = id;
+          canvas.classList.toggle('hovering', !!id);
+          const sr = stage.getBoundingClientRect();
+          showTip(id, e.clientX - sr.left, e.clientY - sr.top);
+        });
+        const end = (e) => {
+          if (down && !down.moved && e.type === 'pointerup') {
+            const id = pick(e.clientX, e.clientY);
+            if (id) openLesson(id);
+            else if (openId) closeLesson(false);
+          }
+          down = null;
+          canvas.classList.remove('dragging');
+        };
+        canvas.addEventListener('pointerup', end);
+        canvas.addEventListener('pointercancel', end);
+        canvas.addEventListener('pointerleave', () => {
+          if (!down && hoverId) { hoverId = null; canvas.classList.remove('hovering'); showTip(null); }
+        });
+        $('#reset-view').addEventListener('click', () => {
+          view.yawGoal = 0.16; view.pitchGoal = 0.1;
+          if (openId) closeLesson(false); else setFocus(null);
+        });
+      }
+
+      const gauss = (d, w) => Math.exp(-(d * d) / (w * w));
+      const clock = new THREE.Clock();
+
+      function frame() {
+        requestAnimationFrame(frame);
+        if (!ok || !visible || document.hidden) { clock.getDelta(); return; }
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const now = performance.now() / 1000;
+
+        if (Train.running) cycleT += dt;
+        const cycle = Math.floor(cycleT / CYCLE);
+        if (cycle !== lastCycle) { lastCycle = cycle; newCycle(); }
+        const ph = (cycleT % CYCLE) / CYCLE;
+        const animate = Train.running && !REDUCED;
+
+        // forward 0 → 0.55, pause, backward 0.6 → 1
+        const fwdOn = animate && ph < 0.55;
+        const bwdOn = animate && ph >= 0.6;
+        let fy = -99, by = -99;
+        if (fwdOn) {
+          const u = ph / 0.55;
+          const p = fwdCurve.getPointAt(u);
+          fwdCube.position.copy(p);
+          fwdCube.rotation.set(now * 1.3, now * 1.7, 0);
+          fy = p.y;
+          const pts = [];
+          for (let s = 0; s <= 40; s++) { const q = fwdCurve.getPointAt((s / 40) * u); pts.push(V3(q.x, q.y, 0.5)); }
+          trail.geometry.setFromPoints(pts);
+        }
+        fwdCube.visible = fwdOn;
+        trail.visible = fwdOn;
+        if (bwdOn) {
+          const g = (ph - 0.6) / 0.4;
+          const p = fwdCurve.getPointAt(1 - g);
+          bwdCube.position.copy(p);
+          bwdCube.rotation.set(-now * 1.6, 0, now * 1.2);
+          by = p.y;
+        }
+        bwdCube.visible = bwdOn;
+        resPaths.forEach((rp) => {
+          const on = bwdOn && by <= rp.yTop && by >= rp.yBot;
+          rp.cube.visible = on;
+          if (on) {
+            rp.cube.position.copy(rp.curve.getPointAt((rp.yTop - by) / (rp.yTop - rp.yBot)));
+            rp.cube.rotation.set(now * 2, now, 0);
+          }
+        });
+
+        // glow + nudge as the cubes pass, hover lift, focus dimming
+        Object.values(comps).forEach((c) => {
+          const hov = hoverId === c.id;
+          let nudge = 0;
+          c.flash.forEach((f) => {
+            const fw = gauss(fy - f.y, 0.55), bw = gauss(by - f.y, 0.55);
+            nudge = Math.max(nudge, fw, bw * 0.7);
+            const a = fw * 0.32, b = bw * 0.4, hv = hov ? 0.06 : 0;
+            f.mesh.traverse((o) => {
+              if (!o.isMesh) return;
+              (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
+                if (m.emissive) m.emissive.setRGB(FWD_E.r * a + BWD_E.r * b + hv, FWD_E.g * a + BWD_E.g * b + hv, FWD_E.b * a + BWD_E.b * b + hv);
+              });
+            });
+          });
+          c.lift += ((hov ? 0.22 : 0) - c.lift) * 0.15;
+          c.group.position.z = c.lift + nudge * 0.16;
+          const dimGoal = focusId && focusId !== c.id ? 0.18 : 1;
+          c.dim += (dimGoal - c.dim) * 0.12;
+          c.group.traverse((o) => {
+            if (!o.material) return;
+            (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
+              if (m.userData.base === undefined) { m.userData.base = m.opacity; m.userData.wasT = m.transparent; }
+              m.opacity = m.userData.base * c.dim;
+              const tr = m.userData.wasT || m.opacity < 0.995;
+              if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; }
+            });
+          });
+        });
+
+        // live embedding vectors
+        const win = Model.data.subarray(pos, pos + T);
+        embCells.forEach((col, i) => {
+          const e = Model.embedding(win[i]);
+          col.forEach((cell, k) => {
+            const t = Math.max(-1, Math.min(1, e[k] / 1.6));
+            tmpColor.copy(MID).lerp(t < 0 ? NEG : POS, Math.abs(t));
+            cell.material.color.copy(tmpColor);
+          });
+        });
+
+        // attention strings brighten as the forward cube passes
+        const attnGlow = fwdOn ? Math.max(0.35, gauss(fy - Y.attn, 1.2)) : 0.35;
+        arcs.forEach((a) => { a.mesh.material.opacity = (0.08 + a.w * 1.7 * attnGlow) * comps.attention.dim; });
+        const ffnLit = !animate || (fwdOn && fy > Y.ffn - 0.6) || bwdOn;
+        ffnUnits.forEach((u) => { u.mesh.material.color.set(u.on && ffnLit ? PAL.forest : '#F4EEE2'); });
+
+        bars.forEach((b, k) => {
+          b.h += (b.goal - b.h) * (REDUCED ? 1 : 0.12);
+          b.mesh.scale.y = b.h;
+          barLabels[k].position.set(b.mesh.position.x, Y.sm + 0.4 + b.h + 0.28, 0);
+          barLabels[k].quaternion.copy(camera.quaternion);
+        });
+
+        // camera
+        if (!REDUCED && now - view.lastInteract > 5 && !focusId) {
+          view.yawGoal = 0.16 + Math.sin(now * 0.17) * 0.16;
+          view.pitchGoal = 0.1 + Math.sin(now * 0.11) * 0.04;
+        }
+        const k = REDUCED ? 1 : 0.06;
+        view.yaw += (view.yawGoal - view.yaw) * k;
+        view.pitch += (view.pitchGoal - view.pitch) * k;
+        view.dist += (view.distGoal - view.dist) * k;
+        view.target.lerp(view.targetGoal, k);
+        const cp = Math.cos(view.pitch);
+        camera.position.set(
+          view.target.x + view.dist * cp * Math.sin(view.yaw),
+          view.target.y + view.dist * Math.sin(view.pitch),
+          view.target.z + view.dist * cp * Math.cos(view.yaw)
+        );
+        camera.lookAt(view.target);
+
+        // keep the focused part clear of the lesson drawer
+        let shiftGoal = 0;
+        if (openId && window.innerWidth >= 900) {
+          const sr = stage.getBoundingClientRect(), dr = drawer.getBoundingClientRect();
+          shiftGoal = Math.max(0, sr.right - dr.left);
+        }
+        view.shift += (shiftGoal - view.shift) * 0.12;
+        const w = stage.clientWidth, h = stage.clientHeight;
+        if (view.shift > 0.5) {
+          camera.aspect = (w + view.shift) / h;
+          camera.setViewOffset(w + view.shift, h, view.shift, 0, w, h);
+        } else {
+          camera.aspect = w / h;
+          camera.clearViewOffset();
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      async function init() {
+        stage = $('#lab-stage'); canvas = $('#lab-canvas'); tip = $('#tip3d');
+        try {
+          renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+          if (!renderer.getContext()) throw new Error('no context');
+        } catch (e) {
+          stage.classList.add('no-webgl');
+          return;
+        }
+        try { await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setClearColor(0x000000, 0);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.04;
+
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(36, 1, 0.1, 200);
+        scene.add(new THREE.HemisphereLight('#FFFDF8', PAL.table, 0.88));
+        const key = new THREE.DirectionalLight('#FFFBF2', 0.95);
+        key.position.set(10, 26, 22);
+        key.target.position.set(0, 7.5, 0);
+        scene.add(key.target);
+        key.castShadow = true;
+        key.shadow.mapSize.set(2048, 2048);
+        Object.assign(key.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 2, far: 80 });
+        key.shadow.camera.updateProjectionMatrix();
+        key.shadow.bias = -0.0005;
+        scene.add(key);
+        const rim = new THREE.DirectionalLight(PAL.lemon, 0.25);
+        rim.position.set(-14, -10, 12);
+        scene.add(rim);
+
+        build();
+        ok = true;
+        resize();
+        view.dist = view.distGoal = view.fit;
+        bindInput();
+        window.addEventListener('resize', resize);
+        new IntersectionObserver((ents) => { visible = ents[0].isIntersecting; }, { threshold: 0.02 }).observe(stage);
+        if (pendingFocus !== undefined) setFocus(pendingFocus);
+        frame();
+      }
+
+      let pendingFocus;
+      return {
+        init,
+        focus: (id) => { if (ok) setFocus(id); else pendingFocus = id; },
+        resetWindow: () => { pos = 0; lastCycle = -1; cycleT = 0; },
+        get visible() { return visible; }
+      };
+    })();
+
+    // =====================================================================
+    // 5b. LOSS LANDSCAPE (Research). A schematic surface, tuned so the
+    //     aligned barrier is ~9% of the naive one (paper: 5.4–9.9% left).
+    // =====================================================================
+    const Landscape = (function () {
+      const INK = '#1E1B18';
+      const W = 8, D = 5.6, NX = 112, NZ = 78, XA = -1.7, XB = 1.7, BASE = -1.3, HS = 0.85;
+      const LMIN = -1.36, LMAX = 1.12;
+      const BANDS = ['#6F9A5E', '#9DC183', '#C2D58C', '#E9E29A', '#F3E27B', '#F2CF86', '#F7B98A', '#F2A7B5', '#E58A73', '#C8553D'];
+      const E = Math.exp;
+      function loss(x, z, a) {
+        return 0.03 * x * x + 0.07 * z * z
+          - 1.2 * E(-((x + 1.7) ** 2 + z * z) / 0.8) - 1.2 * E(-((x - 1.7) ** 2 + z * z) / 0.8)
+          + (1 - a) * 1.05 * E(-x * x / 0.5) * E(-z * z / 1.6)
+          - a * 1.06 * E(-z * z / 0.3) * E(-x * x / 1.5)
+          + (0.05 * Math.sin(1.9 * x + 0.7) * Math.cos(1.4 * z) + 0.035 * Math.sin(3.1 * z - x)) * (1 - 0.8 * E(-z * z / 0.4));
+      }
+      const yOf = (x, z, a) => loss(x, z, a) * HS;
+      function barrier(a) {
+        const ends = (loss(XA, 0, a) + loss(XB, 0, a)) / 2;
+        let mx = -1e9;
+        for (let i = 0; i <= 120; i++) mx = Math.max(mx, loss(XA + (XB - XA) * i / 120, 0, a));
+        return mx - ends;
+      }
+      const NAIVE = barrier(0);
+      const BAND_RGB = BANDS.map(h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
+
+      let renderer, scene, camera, canvas, stage, geo, skirtGeo, rimGeo, tex, texCanvas, texCtx, pathMesh, ball, pins = [];
+      let a = 0, aGoal = 0, drawnA = -1, visible = false, ok = false, t0 = performance.now();
+      let yaw = -0.5, yawGoal = -0.5, lastInteract = -10;
+      const pathMat = new THREE.MeshStandardMaterial({ color: INK, roughness: 0.6 });
+      let profile, stateEl, pctEl, fillEl, toggle;
+
+      function printTex(text, w, h, bg, fg) {
+        const c = document.createElement('canvas');
+        c.width = 1024; c.height = Math.round(1024 * h / w);
+        const g = c.getContext('2d');
+        g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
+        g.strokeStyle = fg; g.lineWidth = Math.max(4, c.height * 0.06); g.strokeRect(6, 6, c.width - 12, c.height - 12);
+        g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+        let size = Math.round(c.height * 0.46);
+        g.font = `600 ${size}px "IBM Plex Mono", monospace`;
+        while (g.measureText(text).width > c.width * 0.86 && size > 10) { size -= 2; g.font = `600 ${size}px "IBM Plex Mono", monospace`; }
+        g.fillText(text, c.width / 2, c.height * 0.54);
+        const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
+        return t;
+      }
+
+      function paintTexture() {
+        const w = texCanvas.width, h = texCanvas.height;
+        const img = texCtx.createImageData(w, h), d = img.data, band = new Int8Array(w * h);
+        const nb = BANDS.length;
+        for (let j = 0; j < h; j++) {
+          const z = -D / 2 + D * (j + 0.5) / h;
+          for (let i = 0; i < w; i++) {
+            const x = -W / 2 + W * (i + 0.5) / w;
+            band[j * w + i] = Math.max(0, Math.min(nb - 1, Math.floor((loss(x, z, a) - LMIN) / (LMAX - LMIN) * nb)));
+          }
+        }
+        for (let k = 0; k < w * h; k++) {
+          const b = band[k], i = k % w;
+          const edge = (i > 0 && band[k - 1] !== b) || (k >= w && band[k - w] !== b);
+          const c = BAND_RGB[b], o = k * 4;
+          const m = edge ? 0.62 : 0;
+          d[o] = c[0] + (30 - c[0]) * m; d[o + 1] = c[1] + (27 - c[1]) * m; d[o + 2] = c[2] + (24 - c[2]) * m; d[o + 3] = 255;
+        }
+        texCtx.putImageData(img, 0, 0);
+        // faint drafting grid
+        texCtx.strokeStyle = 'rgba(30,27,24,0.13)'; texCtx.lineWidth = 1;
+        for (let gx = 1; gx < W; gx++) { const px = gx / W * w; texCtx.beginPath(); texCtx.moveTo(px, 0); texCtx.lineTo(px, h); texCtx.stroke(); }
+        for (let gz = 1; gz < D; gz++) { const pz = gz / D * h; texCtx.beginPath(); texCtx.moveTo(0, pz); texCtx.lineTo(w, pz); texCtx.stroke(); }
+        tex.needsUpdate = true;
+      }
+
+      // perimeter points of the surface, walking around the edge
+      function perimeter() {
+        const pts = [];
+        for (let i = 0; i <= NX; i++) pts.push([-W / 2 + W * i / NX, -D / 2]);
+        for (let j = 1; j <= NZ; j++) pts.push([W / 2, -D / 2 + D * j / NZ]);
+        for (let i = NX - 1; i >= 0; i--) pts.push([-W / 2 + W * i / NX, D / 2]);
+        for (let j = NZ - 1; j >= 0; j--) pts.push([-W / 2, -D / 2 + D * j / NZ]);
+        return pts;
+      }
+      const PERIM = perimeter();
+
+      function updateGeometry() {
+        const p = geo.attributes.position;
+        for (let k = 0; k < p.count; k++) p.setY(k, yOf(p.getX(k), p.getZ(k), a));
+        p.needsUpdate = true;
+        geo.computeVertexNormals();
+        const sp = skirtGeo.attributes.position, rp = rimGeo.attributes.position;
+        PERIM.forEach((q, k) => {
+          const y = yOf(q[0], q[1], a);
+          sp.setY(2 * k, y); rp.setY(k, y + 0.004);
+        });
+        sp.needsUpdate = true; rp.needsUpdate = true;
+        skirtGeo.computeVertexNormals();
+        const pts = [];
+        for (let i = 0; i <= 48; i++) { const x = XA + (XB - XA) * i / 48; pts.push(new THREE.Vector3(x, yOf(x, 0, a) + 0.05, 0)); }
+        if (pathMesh) { pathMesh.geometry.dispose(); scene.remove(pathMesh); }
+        pathMesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, 0.035, 8, false), pathMat);
+        pathMesh.castShadow = true;
+        scene.add(pathMesh);
+        pins.forEach(pn => { pn.position.y = yOf(pn.userData.x, 0, a); });
+        paintTexture();
+        drawnA = a;
+      }
+
+      function build() {
+        texCanvas = document.createElement('canvas');
+        texCanvas.width = 400; texCanvas.height = Math.round(400 * D / W);
+        texCtx = texCanvas.getContext('2d');
+        tex = new THREE.CanvasTexture(texCanvas); tex.anisotropy = 8;
+
+        geo = new THREE.PlaneGeometry(W, D, NX, NZ);
+        geo.rotateX(-Math.PI / 2);
+        const surf = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.82, side: THREE.DoubleSide }));
+        surf.castShadow = true; surf.receiveShadow = true;
+        scene.add(surf);
+
+        // cut-section walls down to the plinth
+        const sp = [], idx = [];
+        PERIM.forEach((q) => { sp.push(q[0], 0, q[1], q[0], BASE, q[1]); });
+        for (let k = 0; k < PERIM.length - 1; k++) { const v = 2 * k; idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
+        skirtGeo = new THREE.BufferGeometry();
+        skirtGeo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+        skirtGeo.setIndex(idx);
+        const skirt = new THREE.Mesh(skirtGeo, new THREE.MeshStandardMaterial({ color: '#EADFC8', roughness: 0.9, side: THREE.DoubleSide }));
+        skirt.receiveShadow = true;
+        scene.add(skirt);
+        rimGeo = new THREE.BufferGeometry();
+        rimGeo.setAttribute('position', new THREE.Float32BufferAttribute(PERIM.flatMap(q => [q[0], 0, q[1]]), 3));
+        scene.add(new THREE.Line(rimGeo, new THREE.LineBasicMaterial({ color: INK })));
+
+        // plinth with a printed front
+        const pg = new THREE.BoxGeometry(W + 0.3, 0.32, D + 0.3);
+        const side = new THREE.MeshStandardMaterial({ color: '#F1EADB', roughness: 0.85 });
+        const front = new THREE.MeshStandardMaterial({ map: printTex('MODEL A  ·  STRAIGHT PATH  ·  MODEL B', W + 0.3, 0.32, '#F1EADB', INK), roughness: 0.85 });
+        const plinth = new THREE.Mesh(pg, [side, side, side, side, front, side]);
+        plinth.position.set(0, BASE - 0.16, 0);
+        plinth.receiveShadow = true; plinth.castShadow = true;
+        plinth.add(new THREE.LineSegments(new THREE.EdgesGeometry(pg), new THREE.LineBasicMaterial({ color: INK })));
+        scene.add(plinth);
+        const corners = [];
+        [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz]) => corners.push(sx * W / 2, BASE, sz * D / 2, sx * W / 2, 0, sz * D / 2));
+        const cornerGeo = new THREE.BufferGeometry();
+        cornerGeo.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
+        const cornerLines = new THREE.LineSegments(cornerGeo, new THREE.LineBasicMaterial({ color: INK }));
+        scene.add(cornerLines);
+        cornerLines.userData.update = () => {
+          const cp = cornerGeo.attributes.position;
+          [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz], k) => cp.setY(2 * k + 1, yOf(sx * W / 2, sz * D / 2, a)));
+          cp.needsUpdate = true;
+        };
+        updateCorners = cornerLines.userData.update;
+
+        // the two trained models
+        [[XA, 'MODEL A'], [XB, 'MODEL B']].forEach(([x, label]) => {
+          const g = new THREE.Group();
+          const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.25, 8), new THREE.MeshStandardMaterial({ color: INK }));
+          stick.position.y = 0.62; stick.castShadow = true;
+          g.add(stick);
+          const pgeo = new THREE.BoxGeometry(1.15, 0.34, 0.04);
+          const pm = new THREE.MeshStandardMaterial({ color: '#FAF6EE', roughness: 0.8 });
+          const face = new THREE.MeshStandardMaterial({ map: printTex(label, 1.15, 0.34, '#FAF6EE', INK), roughness: 0.8 });
+          const plate = new THREE.Mesh(pgeo, [pm, pm, pm, pm, face, face]);
+          plate.position.set(0.6, 1.08, 0); plate.castShadow = true;
+          plate.add(new THREE.LineSegments(new THREE.EdgesGeometry(pgeo), new THREE.LineBasicMaterial({ color: INK })));
+          g.add(plate);
+          const dot = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), new THREE.MeshStandardMaterial({ color: '#9DC183', roughness: 0.5 }));
+          dot.position.y = 0.06; g.add(dot);
+          g.position.x = x; g.userData.x = x; g.userData.plate = plate;
+          scene.add(g); pins.push(g);
+        });
+
+        ball = new THREE.Mesh(new THREE.SphereGeometry(0.15, 24, 16), new THREE.MeshStandardMaterial({ color: '#C8553D', roughness: 0.4 }));
+        ball.castShadow = true;
+        scene.add(ball);
+
+        const board = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: 0.16 }));
+        board.rotation.x = -Math.PI / 2; board.position.y = BASE - 0.33; board.receiveShadow = true;
+        scene.add(board);
+      }
+      let updateCorners = () => {};
+
+      function drawProfile(u) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = profile.clientWidth, h = profile.clientHeight;
+        if (!w) return;
+        if (profile.width !== Math.round(w * dpr)) { profile.width = Math.round(w * dpr); profile.height = Math.round(h * dpr); }
+        const g = profile.getContext('2d');
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        g.clearRect(0, 0, w, h);
+        const lo = -1.3, hi = 1.0, padX = 22, top = 14, bot = 22;
+        const X = (t) => padX + t * (w - 2 * padX), Y = (l) => top + (1 - (l - lo) / (hi - lo)) * (h - top - bot);
+        const curve = (aa) => { g.beginPath(); for (let i = 0; i <= 80; i++) { const t = i / 80, l = loss(XA + (XB - XA) * t, 0, aa); i ? g.lineTo(X(t), Y(l)) : g.moveTo(X(t), Y(l)); } };
+        g.strokeStyle = 'rgba(30,27,24,0.4)'; g.setLineDash([3, 3]); g.lineWidth = 1;
+        curve(0); g.stroke(); g.setLineDash([]);
+        const col = a > 0.5 ? '#2F7D5B' : '#C8553D';
+        g.strokeStyle = col; g.lineWidth = 2.2; curve(a); g.stroke();
+        g.fillStyle = '#1E1B18'; g.font = '10px "IBM Plex Mono", monospace'; g.textAlign = 'center';
+        g.fillText('model A', X(0), h - 6); g.fillText('midpoint', X(0.5), h - 6); g.fillText('model B', X(1), h - 6);
+        g.textAlign = 'left'; g.fillStyle = 'rgba(30,27,24,0.6)'; g.fillText('loss', 4, 11);
+        [0, 1].forEach(t => { g.beginPath(); g.arc(X(t), Y(loss(XA + (XB - XA) * t, 0, a)), 4, 0, Math.PI * 2); g.fillStyle = '#9DC183'; g.fill(); g.strokeStyle = '#1E1B18'; g.lineWidth = 1.2; g.stroke(); });
+        if (u !== null) {
+          const l = loss(XA + (XB - XA) * u, 0, a);
+          g.beginPath(); g.arc(X(u), Y(l), 3.6, 0, Math.PI * 2); g.fillStyle = col; g.fill(); g.strokeStyle = '#1E1B18'; g.stroke();
+        }
+      }
+
+      function setAlign(on) {
+        aGoal = on ? 1 : 0;
+        toggle.setAttribute('aria-pressed', String(on));
+        toggle.textContent = on ? 'Undo alignment' : 'Align weights';
+        stateEl.textContent = on ? 'Aligned: the path runs along a valley' : 'Naive average: a ridge in the middle';
+        stateEl.style.color = on ? 'var(--forward)' : 'var(--accent)';
+        if (!ok) { a = aGoal; drawProfile(0.5); updateGauge(); }
+      }
+      function updateGauge() {
+        const f = Math.max(0, barrier(a) / NAIVE);
+        pctEl.textContent = Math.round(f * 100) + '%';
+        fillEl.style.width = (f * 100).toFixed(1) + '%';
+        fillEl.style.background = a > 0.5 ? 'var(--forward)' : 'var(--accent)';
+      }
+
+      function resize() {
+        const w = stage.clientWidth, h = stage.clientHeight;
+        if (!w || !h) return;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        camera.userData.dist = Math.max(14.5, 13.2 / Math.min(1, camera.aspect * 0.9));
+      }
+
+      function bind() {
+        let drag = null;
+        canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, yaw: yawGoal }; canvas.classList.add('dragging'); canvas.setPointerCapture(e.pointerId); });
+        canvas.addEventListener('pointermove', (e) => { if (!drag) return; yawGoal = drag.yaw - (e.clientX - drag.x) * 0.008; lastInteract = performance.now() / 1000; });
+        const up = () => { drag = null; canvas.classList.remove('dragging'); lastInteract = performance.now() / 1000; };
+        canvas.addEventListener('pointerup', up);
+        canvas.addEventListener('pointercancel', up);
+      }
+
+      function frame() {
+        requestAnimationFrame(frame);
+        if (!visible || document.hidden) return;
+        const t = (performance.now() - t0) / 1000, now = performance.now() / 1000;
+        if (Math.abs(aGoal - a) > 0.002) { a += (aGoal - a) * (REDUCED ? 1 : 0.07); if (Math.abs(aGoal - a) < 0.002) a = aGoal; }
+        if (a !== drawnA) { updateGeometry(); updateCorners(); updateGauge(); }
+        if (!REDUCED && now - lastInteract > 4) yawGoal += (-0.5 + Math.sin(t * 0.16) * 0.32 - yawGoal) * 0.01;
+        yaw += (yawGoal - yaw) * 0.08;
+        const dist = camera.userData.dist || 12, pitch = 0.6;
+        camera.position.set(Math.sin(yaw) * Math.cos(pitch) * dist, Math.sin(pitch) * dist - 0.4, Math.cos(yaw) * Math.cos(pitch) * dist);
+        camera.lookAt(0, -0.85, 0.3);
+        const u = REDUCED ? 0.5 : 0.5 - 0.5 * Math.cos(t * 0.75);
+        const x = XA + (XB - XA) * u;
+        ball.position.set(x, yOf(x, 0, a) + 0.17, 0);
+        ball.material.color.set(a > 0.5 ? '#2F7D5B' : '#C8553D');
+        pins.forEach(pn => { const pl = pn.userData.plate; pl.rotation.y = yaw; });
+        drawProfile(u);
+        renderer.render(scene, camera);
+      }
+
+      async function init() {
+        stage = $('#ls-stage'); canvas = $('#ls-canvas'); profile = $('#ls-profile');
+        if (!stage) return;
+        stateEl = $('#ls-state'); pctEl = $('#ls-pct'); fillEl = $('#ls-fill'); toggle = $('#ls-toggle');
+        toggle.addEventListener('click', () => setAlign(aGoal < 0.5));
+        try {
+          renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+          if (!renderer.getContext()) throw new Error('no context');
+        } catch (e) {
+          stage.classList.add('no-webgl');
+          drawProfile(0.5); updateGauge();
+          window.addEventListener('resize', () => drawProfile(0.5));
+          return;
+        }
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setClearColor(0x000000, 0);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.05;
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+        scene.add(new THREE.HemisphereLight('#FFFDF8', '#E9E2D3', 0.85));
+        const key = new THREE.DirectionalLight('#FFFBF2', 0.95);
+        key.position.set(-6, 12, 7);
+        key.castShadow = true;
+        key.shadow.mapSize.set(1536, 1536);
+        Object.assign(key.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 40 });
+        key.shadow.camera.updateProjectionMatrix();
+        key.shadow.bias = -0.0008;
+        scene.add(key);
+        build();
+        updateGeometry(); updateCorners(); updateGauge();
+        ok = true;
+        resize();
+        bind();
+        window.addEventListener('resize', resize);
+        new IntersectionObserver((ents) => { visible = ents[0].isIntersecting; }, { threshold: 0.02 }).observe(stage);
+        frame();
+      }
+      return { init };
+    })();
+
+    // =====================================================================
+    // 5c. MOTION: cards placed on the table, tilt, counting figures
+    // =====================================================================
+    function countUp(el) {
+      const raw = el.textContent.trim(), m = raw.match(/^([\d,]+)(.*)$/);
+      if (!m || REDUCED) return;
+      const target = parseInt(m[1].replace(/,/g, ''), 10), commas = m[1].includes(',');
+      if (target < 10) return;
+      const t0 = performance.now(), dur = 1100;
+      const fmt = (v) => (commas ? v.toLocaleString('en-US') : String(v)) + m[2];
+      (function step() {
+        const k = Math.min(1, (performance.now() - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+        el.textContent = fmt(Math.round(target * e));
+        if (k < 1) requestAnimationFrame(step); else el.textContent = raw;
+      })();
+    }
+    function setupMotion() {
+      document.querySelectorAll('.lesson-card').forEach((c, i) => { c.classList.add('reveal'); c.style.transitionDelay = (i % 4) * 0.06 + 's'; });
+      document.querySelectorAll('.from-blog, .stack-wrap, .sec-head').forEach(el => el.classList.add('reveal'));
+      const els = document.querySelectorAll('.reveal, #project-list .project');
+      if (!('IntersectionObserver' in window)) { els.forEach(el => el.classList.add('in')); return; }
+      const io = new IntersectionObserver((ents) => ents.forEach(en => {
+        if (!en.isIntersecting) return;
+        en.target.classList.add('in');
+        en.target.querySelectorAll('[data-count]').forEach(countUp);
+        io.unobserve(en.target);
+      }), { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+      els.forEach(el => io.observe(el));
+
+      if (REDUCED || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+      document.querySelectorAll('.tilt').forEach(el => {
+        el.addEventListener('pointermove', (e) => {
+          const r = el.getBoundingClientRect();
+          const dx = (e.clientX - r.left) / r.width - 0.5, dy = (e.clientY - r.top) / r.height - 0.5;
+          el.style.transform = `perspective(1000px) rotateX(${(-dy * 5).toFixed(2)}deg) rotateY(${(dx * 6).toFixed(2)}deg) translate(-2px, -2px)`;
+          el.style.boxShadow = '8px 8px 0 var(--ink)';
+        });
+        el.addEventListener('pointerleave', () => { el.style.transform = ''; el.style.boxShadow = ''; });
+      });
+    }
+
+    // =====================================================================
+    // 6. TRAINING DRIVER + READOUT
+    // =====================================================================
+    const Train = { running: !REDUCED };
+    const roStep = $('#ro-step'), roLoss = $('#ro-loss'), roSample = $('#ro-sample'), roDot = $('#ro-dot'), roPause = $('#ro-pause');
+    const spark = $('#ro-spark');
+    $('#ro-params').textContent = Model.params.toLocaleString();
+
+    function setRunning(on) {
+      Train.running = on;
+      roPause.textContent = on ? 'Pause' : (Model.step ? 'Resume' : 'Start');
+      roDot.classList.toggle('paused', !on);
+    }
+    setRunning(Train.running);
+    roPause.addEventListener('click', () => setRunning(!Train.running));
+    $('#ro-reset').addEventListener('click', () => {
+      seed += 1;
+      Model.init(seed);
+      Lab.resetWindow();
+      drawSpark();
+      updateReadout(true);
+    });
+
+    function drawSpark() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = spark.clientWidth, h = spark.clientHeight;
+      if (!w) return;
+      if (spark.width !== Math.round(w * dpr)) { spark.width = Math.round(w * dpr); spark.height = Math.round(h * dpr); }
+      const g = spark.getContext('2d');
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, w, h);
+      const hi = Math.log(Model.V) + 0.15, lo = 1.2;
+      const Y = (v) => 6 + (1 - (v - lo) / (hi - lo)) * (h - 12);
+      // uniform-guess baseline
+      g.strokeStyle = 'rgba(30,27,24,0.35)'; g.setLineDash([3, 3]); g.lineWidth = 1;
+      g.beginPath(); g.moveTo(0, Y(Math.log(Model.V))); g.lineTo(w, Y(Math.log(Model.V))); g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = 'rgba(30,27,24,0.55)'; g.font = '10px "IBM Plex Mono", monospace';
+      g.fillText('random guessing', 6, Y(Math.log(Model.V)) + 12);
+      const hs = Model.history;
+      if (hs.length > 1) {
+        g.strokeStyle = '#1E1B18'; g.lineWidth = 1.6;
+        g.beginPath();
+        hs.forEach((v, i) => {
+          const x = (i / (hs.length - 1)) * (w - 4) + 2;
+          i ? g.lineTo(x, Y(v)) : g.moveTo(x, Y(v));
+        });
+        g.stroke();
+        const lx = w - 2, ly = Y(hs[hs.length - 1]);
+        g.fillStyle = '#C8553D'; g.beginPath(); g.arc(lx - 2, ly, 3, 0, Math.PI * 2); g.fill();
+      }
+    }
+
+    let lastSampleAt = -10, lastReadoutAt = 0;
+    function updateReadout(force) {
+      const t = performance.now() / 1000;
+      if (!force && t - lastReadoutAt < 0.15) return;
+      lastReadoutAt = t;
+      roStep.textContent = Model.step.toLocaleString();
+      roLoss.textContent = Model.loss === null ? '–' : Model.loss.toFixed(3);
+      drawSpark();
+      if (force || t - lastSampleAt > 2.2) {
+        lastSampleAt = t;
+        roSample.textContent = Model.sample(78, 0.85);
+      }
+    }
+
+    function trainLoop() {
+      requestAnimationFrame(trainLoop);
+      if (document.hidden || !Lab.visible) return;
+      if (Train.running) {
+        const t0 = performance.now();
+        // a few SGD steps per frame, capped at ~4 ms of work
+        for (let i = 0; i < 3 && performance.now() - t0 < 4; i++) Model.trainStep();
+        updateReadout(false);
+      }
+    }
+
+    window.addEventListener('resize', drawSpark);
+
+    // =====================================================================
+    // 7. BOOT
+    // =====================================================================
+    setupMotion();
+    window.addEventListener('load', () => {
+      Lab.init();
+      Landscape.init();
+      updateReadout(true);
+      trainLoop();
+      const m = location.hash.match(/^#lesson\/([\w-]+)/);
+      if (m) openLesson(m[1]);
+    });
+  })();
+  </script>
+</body>
+</html>
