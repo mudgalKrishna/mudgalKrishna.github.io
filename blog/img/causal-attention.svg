@@ -1,34 +1,34 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" font-family="IBM Plex Mono, monospace">
-  <rect width="640" height="300" fill="#FAF6EE"/>
+  <rect width="640" height="300" fill="#FDF8F2"/>
   <g transform="translate(70 34)">
-    <text x="-14" y="-12" font-size="11" fill="#7B7369">query ↓  key →</text>
+    <text x="-14" y="-12" font-size="11" fill="#625878">query ↓  key →</text>
     <!-- 6×6 causal pattern; weights are illustrative -->
-    <g stroke="#1E1B18" stroke-width="1">
-      <rect x="0" y="0" width="36" height="36" fill="#C8553D"/>
-      <rect x="36" y="0" width="36" height="36" fill="#E9E2D3" stroke-dasharray="2 2"/><rect x="72" y="0" width="36" height="36" fill="#E9E2D3" stroke-dasharray="2 2"/><rect x="108" y="0" width="36" height="36" fill="#E9E2D3" stroke-dasharray="2 2"/><rect x="144" y="0" width="36" height="36" fill="#E9E2D3" stroke-dasharray="2 2"/><rect x="180" y="0" width="36" height="36" fill="#E9E2D3" stroke-dasharray="2 2"/>
-      <rect x="0" y="36" width="36" height="36" fill="#F7B98A"/><rect x="36" y="36" width="36" height="36" fill="#E58A73"/>
-      <rect x="72" y="36" width="36" height="36" fill="#E9E2D3" stroke-dasharray="2 2"/><rect x="108" y="36" width="36" height="36" fill="#E9E2D3" stroke-dasharray="2 2"/><rect x="144" y="36" width="36" height="36" fill="#E9E2D3" stroke-dasharray="2 2"/><rect x="180" y="36" width="36" height="36" fill="#E9E2D3" stroke-dasharray="2 2"/>
-      <rect x="0" y="72" width="36" height="36" fill="#F2CF86"/><rect x="36" y="72" width="36" height="36" fill="#C8553D"/><rect x="72" y="72" width="36" height="36" fill="#F7B98A"/>
-      <rect x="108" y="72" width="36" height="36" fill="#E9E2D3" stroke-dasharray="2 2"/><rect x="144" y="72" width="36" height="36" fill="#E9E2D3" stroke-dasharray="2 2"/><rect x="180" y="72" width="36" height="36" fill="#E9E2D3" stroke-dasharray="2 2"/>
-      <rect x="0" y="108" width="36" height="36" fill="#F3E27B"/><rect x="36" y="108" width="36" height="36" fill="#F7B98A"/><rect x="72" y="108" width="36" height="36" fill="#E58A73"/><rect x="108" y="108" width="36" height="36" fill="#F2CF86"/>
-      <rect x="144" y="108" width="36" height="36" fill="#E9E2D3" stroke-dasharray="2 2"/><rect x="180" y="108" width="36" height="36" fill="#E9E2D3" stroke-dasharray="2 2"/>
-      <rect x="0" y="144" width="36" height="36" fill="#F3E27B"/><rect x="36" y="144" width="36" height="36" fill="#F2CF86"/><rect x="72" y="144" width="36" height="36" fill="#F3E27B"/><rect x="108" y="144" width="36" height="36" fill="#C8553D"/><rect x="144" y="144" width="36" height="36" fill="#F7B98A"/>
-      <rect x="180" y="144" width="36" height="36" fill="#E9E2D3" stroke-dasharray="2 2"/>
-      <rect x="0" y="180" width="36" height="36" fill="#F2CF86"/><rect x="36" y="180" width="36" height="36" fill="#F3E27B"/><rect x="72" y="180" width="36" height="36" fill="#F7B98A"/><rect x="108" y="180" width="36" height="36" fill="#F3E27B"/><rect x="144" y="180" width="36" height="36" fill="#E58A73"/><rect x="180" y="180" width="36" height="36" fill="#C8553D"/>
+    <g stroke="#231B3B" stroke-width="1">
+      <rect x="0" y="0" width="36" height="36" fill="#B9462F"/>
+      <rect x="36" y="0" width="36" height="36" fill="#E9DCD3" stroke-dasharray="2 2"/><rect x="72" y="0" width="36" height="36" fill="#E9DCD3" stroke-dasharray="2 2"/><rect x="108" y="0" width="36" height="36" fill="#E9DCD3" stroke-dasharray="2 2"/><rect x="144" y="0" width="36" height="36" fill="#E9DCD3" stroke-dasharray="2 2"/><rect x="180" y="0" width="36" height="36" fill="#E9DCD3" stroke-dasharray="2 2"/>
+      <rect x="0" y="36" width="36" height="36" fill="#F2B48A"/><rect x="36" y="36" width="36" height="36" fill="#E07A5F"/>
+      <rect x="72" y="36" width="36" height="36" fill="#E9DCD3" stroke-dasharray="2 2"/><rect x="108" y="36" width="36" height="36" fill="#E9DCD3" stroke-dasharray="2 2"/><rect x="144" y="36" width="36" height="36" fill="#E9DCD3" stroke-dasharray="2 2"/><rect x="180" y="36" width="36" height="36" fill="#E9DCD3" stroke-dasharray="2 2"/>
+      <rect x="0" y="72" width="36" height="36" fill="#E9A98C"/><rect x="36" y="72" width="36" height="36" fill="#B9462F"/><rect x="72" y="72" width="36" height="36" fill="#F2B48A"/>
+      <rect x="108" y="72" width="36" height="36" fill="#E9DCD3" stroke-dasharray="2 2"/><rect x="144" y="72" width="36" height="36" fill="#E9DCD3" stroke-dasharray="2 2"/><rect x="180" y="72" width="36" height="36" fill="#E9DCD3" stroke-dasharray="2 2"/>
+      <rect x="0" y="108" width="36" height="36" fill="#F6D58A"/><rect x="36" y="108" width="36" height="36" fill="#F2B48A"/><rect x="72" y="108" width="36" height="36" fill="#E07A5F"/><rect x="108" y="108" width="36" height="36" fill="#E9A98C"/>
+      <rect x="144" y="108" width="36" height="36" fill="#E9DCD3" stroke-dasharray="2 2"/><rect x="180" y="108" width="36" height="36" fill="#E9DCD3" stroke-dasharray="2 2"/>
+      <rect x="0" y="144" width="36" height="36" fill="#F6D58A"/><rect x="36" y="144" width="36" height="36" fill="#E9A98C"/><rect x="72" y="144" width="36" height="36" fill="#F6D58A"/><rect x="108" y="144" width="36" height="36" fill="#B9462F"/><rect x="144" y="144" width="36" height="36" fill="#F2B48A"/>
+      <rect x="180" y="144" width="36" height="36" fill="#E9DCD3" stroke-dasharray="2 2"/>
+      <rect x="0" y="180" width="36" height="36" fill="#E9A98C"/><rect x="36" y="180" width="36" height="36" fill="#F6D58A"/><rect x="72" y="180" width="36" height="36" fill="#F2B48A"/><rect x="108" y="180" width="36" height="36" fill="#F6D58A"/><rect x="144" y="180" width="36" height="36" fill="#E07A5F"/><rect x="180" y="180" width="36" height="36" fill="#B9462F"/>
     </g>
-    <rect x="0" y="0" width="216" height="216" fill="none" stroke="#1E1B18" stroke-width="2"/>
-    <g font-size="15" font-family="Fraunces, Georgia, serif" font-weight="700" fill="#1E1B18" text-anchor="middle">
+    <rect x="0" y="0" width="216" height="216" fill="none" stroke="#231B3B" stroke-width="2"/>
+    <g font-size="15" font-family="Fraunces, Georgia, serif" font-weight="700" fill="#231B3B" text-anchor="middle">
       <text x="18" y="236">t</text><text x="54" y="236">h</text><text x="90" y="236">e</text><text x="126" y="236">·</text><text x="162" y="236">c</text><text x="198" y="236">a</text>
       <text x="-14" y="23">t</text><text x="-14" y="59">h</text><text x="-14" y="95">e</text><text x="-14" y="131">·</text><text x="-14" y="167">c</text><text x="-14" y="203">a</text>
     </g>
   </g>
-  <g transform="translate(340 60)" font-size="12" fill="#1E1B18">
-    <rect x="3" y="3" width="250" height="150" fill="#1E1B18"/>
-    <rect x="0" y="0" width="250" height="150" fill="#FAF6EE" stroke="#1E1B18" stroke-width="1.2"/>
+  <g transform="translate(340 60)" font-size="12" fill="#231B3B">
+    <rect x="3" y="3" width="250" height="150" fill="#231B3B"/>
+    <rect x="0" y="0" width="250" height="150" fill="#FDF8F2" stroke="#231B3B" stroke-width="1.2"/>
     <text x="16" y="28" font-weight="600">reading the grid</text>
-    <rect x="16" y="44" width="16" height="16" fill="#C8553D" stroke="#1E1B18"/><text x="42" y="57">high weight</text>
-    <rect x="16" y="72" width="16" height="16" fill="#F3E27B" stroke="#1E1B18"/><text x="42" y="85">low weight</text>
-    <rect x="16" y="100" width="16" height="16" fill="#E9E2D3" stroke="#1E1B18" stroke-dasharray="2 2"/><text x="42" y="113">masked: the future</text>
-    <text x="16" y="138" fill="#7B7369" font-size="10.5">each row sums to 1</text>
+    <rect x="16" y="44" width="16" height="16" fill="#B9462F" stroke="#231B3B"/><text x="42" y="57">high weight</text>
+    <rect x="16" y="72" width="16" height="16" fill="#F6D58A" stroke="#231B3B"/><text x="42" y="85">low weight</text>
+    <rect x="16" y="100" width="16" height="16" fill="#E9DCD3" stroke="#231B3B" stroke-dasharray="2 2"/><text x="42" y="113">masked: the future</text>
+    <text x="16" y="138" fill="#625878" font-size="10.5">each row sums to 1</text>
   </g>
 </svg>

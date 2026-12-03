@@ -7,13 +7,18 @@
   <meta name="description" content="Long-form notes by Krishna Mudgal: transformers from scratch, paper reproductions, failed runs and the code behind them.">
   <meta property="og:title" content="Blog · Krishna Mudgal">
   <meta property="og:type" content="website">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='6' y='6' width='52' height='52' fill='%23F3EEE3' stroke='%231E1B18' stroke-width='4'/><text x='32' y='42' font-family='Georgia,serif' font-weight='bold' font-size='26' fill='%231E1B18' text-anchor='middle'>KM</text></svg>">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='6' y='6' width='52' height='52' fill='%23F7EEE6' stroke='%23231B3B' stroke-width='4'/><text x='32' y='42' font-family='Georgia,serif' font-weight='bold' font-size='26' fill='%23231B3B' text-anchor='middle'>KM</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=IBM+Plex+Mono:wght@400;500;600&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/base.css">
   <link rel="stylesheet" href="assets/blog.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script type="importmap">
+  { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  } }
+  </script>
 </head>
 <body>
   <div class="paper-grain" aria-hidden="true"></div>
@@ -72,7 +77,7 @@
             <h3>Build a GPT from the bottom up</h3>
             <p>Eleven short lessons, one for each part of the 3D transformer on the home page. Every lesson has the tensor shapes and the PyTorch to write it yourself.</p>
             <div class="swatches" aria-hidden="true">
-              <i style="background:#F1EADB"></i><i style="background:#F2A7B5"></i><i style="background:#F3E27B"></i><i style="background:#C8553D"></i><i style="background:#C9A227"></i><i style="background:#B7CC3A"></i><i style="background:#1E1B18"></i><i style="background:#7B3F61"></i><i style="background:#E8D3A0"></i><i style="background:#FAF6EE"></i><i style="background:#2F7D5B"></i>
+              <i style="background:#F6EAD9"></i><i style="background:#F4B3A2"></i><i style="background:#F6D58A"></i><i style="background:#B9462F"></i><i style="background:#E9A93B"></i><i style="background:#A99FD6"></i><i style="background:#231B3B"></i><i style="background:#4B3B7C"></i><i style="background:#EFD0AE"></i><i style="background:#FDF8F2"></i><i style="background:#5A48A8"></i>
             </div>
           </div>
           <span class="chip-link">Open the lessons</span>
@@ -89,7 +94,13 @@
   </footer>
 
   <script src="blog/posts.js"></script>
-  <script>
+  <script src="assets/kit3d.js"></script>
+  <script type="module">
+  import * as THREE from 'three';
+  import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+  import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+  import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+  const K3 = window.makeK3({ THREE, OrbitControls, RoundedBoxGeometry, RoomEnvironment });
   (function () {
     'use strict';
     const $ = (s, el) => (el || document).querySelector(s);
@@ -150,16 +161,16 @@
     // 2. THE DESK: each post is a printed sheet. Empty slots are drafts.
     // =====================================================================
     const Desk = (function () {
-      const INK = '#1E1B18';
-      const PAL = { cream: '#F1EADB', card: '#FAF6EE', rose: '#F2A7B5', sage: '#9DC183', tangerine: '#F28C38', terracotta: '#C8553D',
-        chartreuse: '#B7CC3A', mustard: '#C9A227', lemon: '#F3E27B', seafoam: '#7ED0B2', plum: '#7B3F61', saffron: '#F2B632', table: '#E9E2D3' };
+      const INK = '#231B3B';
+      const PAL = { cream: '#F6EAD9', card: '#FDF8F2', rose: '#F4B3A2', sage: '#B3A8E2', tangerine: '#F0A050', terracotta: '#B9462F',
+        chartreuse: '#A99FD6', mustard: '#E9A93B', lemon: '#F6D58A', seafoam: '#9CC9D9', plum: '#4B3B7C', saffron: '#F2B24C', table: '#E9DCD3' };
       const SW = 2.1, SH = 2.97;
       const SLOTS = [[-2.45, -0.55, -0.12], [0.05, -0.85, 0.06], [2.5, -0.45, 0.16], [-1.25, 1.75, 0.05], [1.35, 1.6, -0.09], [-3.75, 1.95, 0.2], [3.8, 1.9, -0.14]];
-      let renderer, scene, camera, canvas, stage, tip;
+      let renderer, scene, camera, controls, canvas, stage, tip;
       let visible = true, hover = null;
       const sheets = [], pickables = [];
       const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-      const view = { yaw: 0, yawGoal: 0, lastInteract: -10 };
+      const view = { dist: 16 };
 
       function wrapText(g, text, maxW) {
         const out = []; let line = '';
@@ -176,7 +187,7 @@
         c.width = 1024; c.height = Math.round(1024 * SH / SW);
         const g = c.getContext('2d');
         const W = c.width, H = c.height, M = 72;
-        g.fillStyle = p ? PAL.card : '#F4EFE4'; g.fillRect(0, 0, W, H);
+        g.fillStyle = p ? PAL.card : '#F7EFE8'; g.fillRect(0, 0, W, H);
         g.strokeStyle = INK; g.lineWidth = 6;
         if (!p) g.setLineDash([22, 14]);
         g.strokeRect(28, 28, W - 56, H - 56);
@@ -196,10 +207,10 @@
           lines.slice(0, 5).forEach((l, i) => g.fillText(l, M, 270 + i * size * 1.06));
           let y = 270 + Math.min(lines.length, 5) * size * 1.06 + 40;
           g.font = '400 38px "Schibsted Grotesk", system-ui, sans-serif';
-          g.fillStyle = '#4B453E';
+          g.fillStyle = '#4A4064';
           wrapText(g, p.summary || '', W - 2 * M).slice(0, 5).forEach((l, i) => g.fillText(l, M, y + i * 52));
           // ruled "body text" below the summary
-          g.fillStyle = 'rgba(30,27,24,0.13)';
+          g.fillStyle = 'rgba(35,27,59,0.13)';
           for (let ry = y + 5 * 52 + 30; ry < H - 210; ry += 34) g.fillRect(M, ry, (W - 2 * M) * (0.6 + 0.4 * ((ry * 7) % 10) / 10), 12);
           g.fillStyle = INK;
           g.font = '600 32px "IBM Plex Mono", monospace';
@@ -216,14 +227,12 @@
           }
         } else {
           g.font = '600 34px "IBM Plex Mono", monospace';
-          g.fillStyle = 'rgba(30,27,24,0.55)';
+          g.fillStyle = 'rgba(35,27,59,0.55)';
           g.fillText('IN THE DRAFTS', M, 130);
-          g.fillStyle = 'rgba(30,27,24,0.12)';
+          g.fillStyle = 'rgba(35,27,59,0.12)';
           for (let ry = 220; ry < H - 160; ry += 46) g.fillRect(M, ry, (W - 2 * M) * (0.45 + 0.5 * ((ry * 13) % 10) / 10), 16);
         }
-        const t = new THREE.CanvasTexture(c);
-        t.anisotropy = 8;
-        return t;
+        return K3.canvasTexture(c);
       }
 
       function phys(color, extra) {
@@ -232,16 +241,24 @@
       function edged(mesh) { mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), new THREE.LineBasicMaterial({ color: INK }))); return mesh; }
 
       function build() {
-        const board = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: 0.18 }));
-        board.rotation.x = -Math.PI / 2; board.receiveShadow = true;
-        scene.add(board);
+        const top = new THREE.Mesh(new K3.RoundedBoxGeometry(11.6, 0.45, 8.6, 4, 0.16), K3.mat('#C98F82', { roughness: 0.55, clearcoat: 0.35 }));
+        top.position.y = -0.24; top.receiveShadow = true; top.castShadow = true;
+        scene.add(top);
+        const topShell = K3.inkShell(new K3.RoundedBoxGeometry(11.68, 0.53, 8.68, 3, 0.2), K3.DUSK.ink, 1);
+        topShell.position.copy(top.position);
+        scene.add(topShell);
+        [[-5.2, -3.7], [5.2, -3.7], [-5.2, 3.7], [5.2, 3.7]].forEach(([x, z]) => {
+          const leg = new THREE.Mesh(new K3.RoundedBoxGeometry(0.42, 4.2, 0.42, 2, 0.06), K3.mat(K3.DUSK.plum, { roughness: 0.5 }));
+          leg.position.set(x, -2.55, z); leg.castShadow = true;
+          scene.add(leg);
+        });
 
         const accents = [PAL.terracotta, PAL.sage, PAL.saffron, PAL.rose, PAL.seafoam, PAL.plum, PAL.chartreuse];
         const n = Math.min(SLOTS.length, Math.max(5, POSTS.length));
         for (let i = 0; i < n; i++) {
           const p = POSTS[i] || null, s = SLOTS[i];
           const geo = new THREE.BoxGeometry(SW, 0.035, SH);
-          const side = phys(p ? PAL.card : '#EFE8DA');
+          const side = phys(p ? PAL.card : '#EFE4DC');
           const top = phys('#FFFFFF', { map: sheetTexture(p, i + 1, accents[i % accents.length]), roughness: 0.75 });
           const m = edged(new THREE.Mesh(geo, [side, side, top, side, side, side]));
           m.castShadow = true; m.receiveShadow = true;
@@ -258,11 +275,11 @@
         const pencil = new THREE.Group();
         const hex = edged(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 3.2, 6), phys(PAL.saffron)));
         hex.rotation.z = Math.PI / 2; pencil.add(hex);
-        const wood = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.42, 6), phys('#E8D3A0'));
+        const wood = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.42, 6), phys('#EFD0AE'));
         wood.rotation.z = -Math.PI / 2; wood.position.x = 1.81; pencil.add(wood);
         const lead = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.13, 6), phys(INK));
         lead.rotation.z = -Math.PI / 2; lead.position.x = 2.06; pencil.add(lead);
-        const ferrule = edged(new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.22, 12), phys('#BFB6A6', { metalness: 0.4 })));
+        const ferrule = edged(new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.22, 12), phys('#C2B6C9', { metalness: 0.4 })));
         ferrule.rotation.z = Math.PI / 2; ferrule.position.x = -1.71; pencil.add(ferrule);
         const eraser = edged(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.24, 12), phys(PAL.rose)));
         eraser.rotation.z = Math.PI / 2; eraser.position.x = -1.93; pencil.add(eraser);
@@ -302,7 +319,7 @@
         renderer.setSize(w, h, false);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
-        view.dist = Math.max(16, 15.2 / Math.min(1.2, camera.aspect));
+        view.dist = Math.max(21, 19.5 / Math.min(1.2, camera.aspect));
       }
 
       function pick(e) {
@@ -315,9 +332,7 @@
       function bind() {
         canvas.addEventListener('pointermove', (e) => {
           const r = canvas.getBoundingClientRect();
-          view.yawGoal = ((e.clientX - r.left) / r.width - 0.5) * 0.22;
-          view.lastInteract = performance.now() / 1000;
-          if (e.pointerType !== 'mouse') return;
+          if (e.pointerType !== 'mouse' || e.buttons) return;
           hover = pick(e);
           canvas.classList.toggle('hovering', !!hover);
           if (hover) {
@@ -328,18 +343,20 @@
           } else tip.classList.remove('on');
         });
         canvas.addEventListener('pointerleave', () => { hover = null; tip.classList.remove('on'); canvas.classList.remove('hovering'); });
-        canvas.addEventListener('click', (e) => { const s = pick(e); if (s) location.href = url(s.userData.post); });
+        let down = null;
+        canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
+        canvas.addEventListener('pointerup', (e) => {
+          if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5) { const s = pick(e); if (s) location.href = url(s.userData.post); }
+          down = null;
+        });
       }
 
       function frame() {
         requestAnimationFrame(frame);
         if (!visible || document.hidden) return;
         const t = performance.now() / 1000;
-        if (!REDUCED && t - view.lastInteract > 3) view.yawGoal = Math.sin(t * 0.13) * 0.08;
-        view.yaw += (view.yawGoal - view.yaw) * 0.05;
-        const pitch = 0.98, d = view.dist;
-        camera.position.set(Math.sin(view.yaw) * Math.cos(pitch) * d, Math.sin(pitch) * d, Math.cos(view.yaw) * Math.cos(pitch) * d + 0.4);
-        camera.lookAt(0, 0, 0.45);
+        controls.tickIdle();
+        controls.update();
         sheets.forEach(s => {
           const u = s.userData;
           const goal = s === hover ? 1 : 0;
@@ -354,30 +371,17 @@
 
       async function init() {
         stage = $('#desk-stage'); canvas = $('#desk-canvas'); tip = $('#desk-tip');
-        try {
-          renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-          if (!renderer.getContext()) throw new Error('no context');
-        } catch (e) { stage.classList.add('no-webgl'); return; }
-        try { await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-        renderer.setClearColor(0x000000, 0);
-        renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-        renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.22;
+        try { renderer = K3.makeRenderer(canvas, { exposure: 1.05 }); }
+        catch (e) { stage.classList.add('no-webgl'); return; }
+        await K3.FONTS_READY;
         scene = new THREE.Scene();
         camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
-        scene.add(new THREE.HemisphereLight('#FFFDF8', PAL.table, 0.9));
-        const key = new THREE.DirectionalLight('#FFFBF2', 0.9);
-        key.position.set(-7, 16, 9);
-        key.castShadow = true;
-        key.shadow.mapSize.set(2048, 2048);
-        Object.assign(key.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 50 });
-        key.shadow.camera.updateProjectionMatrix();
-        key.shadow.bias = -0.0006;
-        scene.add(key);
+        K3.duskLights(renderer, scene, { target: new THREE.Vector3(0, 0, 0), span: 9, key: [-7, 16, 9] });
         build();
         resize();
+        const target = new THREE.Vector3(0, -0.2, 0.3);
+        camera.position.set(0.25, 0.8, 0.62).normalize().multiplyScalar(view.dist).add(target);
+        controls = K3.makeOrbit(camera, canvas, { target, minDistance: 7, maxDistance: 34, autoRotateSpeed: 0.35, idle: 6 });
         bind();
         window.addEventListener('resize', resize);
         new IntersectionObserver((ents) => { visible = ents[0].isIntersecting; }, { threshold: 0.02 }).observe(stage);
@@ -386,7 +390,7 @@
       return { init };
     })();
 
-    window.addEventListener('load', () => Desk.init());
+    if (document.readyState === 'complete') Desk.init(); else window.addEventListener('load', () => Desk.init());
   })();
   </script>
 </body>

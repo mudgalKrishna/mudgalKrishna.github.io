@@ -1,16 +1,25 @@
 /* Shared by every page: tokens, type, header, buttons, code, footer. */
 :root {
-  --paper: #F3EEE3;
-  --paper-2: #EAE3D5;
-  --card: #FAF6EE;
-  --ink: #1E1B18;
-  --ink-2: #4B453E;
-  --ink-3: #655D53;
-  --line: rgba(30, 27, 24, 0.14);
-  --line-2: rgba(30, 27, 24, 0.3);
-  --table: #E9E2D3;
-  --accent: #C8553D;
-  --forward: #2F7D5B;
+  --paper: #F7EEE6;
+  --paper-2: #EFE2D8;
+  --card: #FDF8F2;
+  --ink: #231B3B;
+  --ink-2: #4A4064;
+  --ink-3: #625878;
+  --line: rgba(35, 27, 59, 0.14);
+  --line-2: rgba(35, 27, 59, 0.3);
+  --table: #E9DCD3;
+  --accent: #B9462F;
+  --forward: #5A48A8;
+  /* dusk: the palette of the profile banner */
+  --night: #241C3D;
+  --violet: #3B2E5A;
+  --mauve: #8C6D9C;
+  --lavender: #A99FD6;
+  --peach: #EBA77E;
+  --coral: #E07A5F;
+  --gold: #F2B24C;
+  --dusk: linear-gradient(180deg, #F2B48A 0%, #E89C86 26%, #C38A9C 52%, #8A6C9E 76%, #4B3B72 100%);
   --serif: "Fraunces", Georgia, serif;
   --sans: "Schibsted Grotesk", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
@@ -30,7 +39,9 @@ body {
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
-::selection { background: rgba(242, 140, 56, 0.35); }
+::selection { background: rgba(169, 159, 214, 0.45); color: var(--ink); }
+html { scrollbar-color: var(--mauve) var(--paper-2); }
+body { caret-color: var(--coral); }
 a { color: inherit; }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -92,7 +103,7 @@ img { max-width: 100%; display: block; }
 }
 .nav a:hover { border-color: var(--line-2); }
 .nav a.btn-ink { background: var(--ink); color: var(--card); margin-left: 6px; }
-.nav a.btn-ink:hover { background: #35302B; }
+.nav a.btn-ink:hover { background: #3A2F5A; }
 @media (max-width: 760px) {
   .nav .optional { display: none; }
 }
@@ -151,7 +162,7 @@ footer .wrap { display: flex; justify-content: space-between; gap: 12px; flex-wr
 pre.code {
   margin: 0;
   padding: 14px 16px;
-  background: #1E1B18;
+  background: #231B3B;
   color: #ECE5D7;
   font-family: var(--mono);
   font-size: 12.5px;
@@ -159,11 +170,11 @@ pre.code {
   overflow-x: auto;
   tab-size: 4;
 }
-pre.code .k { color: #F2B632; }
+pre.code .k { color: #F2B24C; }
 pre.code .s { color: #A9CF8E; }
 pre.code .c { color: #8F877C; font-style: italic; }
-pre.code .n { color: #F7B98A; }
-pre.code .f { color: #7ED0B2; }
+pre.code .n { color: #F2B48A; }
+pre.code .f { color: #9CC9D9; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

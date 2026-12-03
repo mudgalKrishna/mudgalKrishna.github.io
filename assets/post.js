@@ -11,10 +11,10 @@
   };
   // lesson ids in the 3D transformer, with the colour of their block
   const LESSON_NAMES = {
-    tokens: ['Tokenization', '#F1EADB'], embedding: ['Token embeddings', '#F2A7B5'], positional: ['Positional encoding', '#F3E27B'],
-    attention: ['Self-attention', '#C8553D'], addnorm: ['Add & LayerNorm', '#C9A227'], ffn: ['Feed-forward network', '#B7CC3A'],
-    residual: ['The residual stream', '#1E1B18'], lmhead: ['Unembedding (LM head)', '#7B3F61'], softmax: ['Softmax & sampling', '#E8D3A0'],
-    loss: ['Cross-entropy & backprop', '#FAF6EE'], training: ['The training loop', '#2F7D5B']
+    tokens: ['Tokenization', '#F6EAD9'], embedding: ['Token embeddings', '#F4B3A2'], positional: ['Positional encoding', '#F6D58A'],
+    attention: ['Self-attention', '#B9462F'], addnorm: ['Add & LayerNorm', '#E9A93B'], ffn: ['Feed-forward network', '#A99FD6'],
+    residual: ['The residual stream', '#231B3B'], lmhead: ['Unembedding (LM head)', '#4B3B7C'], softmax: ['Softmax & sampling', '#EFD0AE'],
+    loss: ['Cross-entropy & backprop', '#FDF8F2'], training: ['The training loop', '#5A48A8']
   };
 
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -41,7 +41,7 @@
   if (!document.querySelector('link[rel="icon"]')) {
     const ic = document.createElement('link');
     ic.rel = 'icon'; ic.type = 'image/svg+xml';
-    ic.href = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='6' y='6' width='52' height='52' fill='%23F3EEE3' stroke='%231E1B18' stroke-width='4'/><text x='32' y='42' font-family='Georgia,serif' font-weight='bold' font-size='26' fill='%231E1B18' text-anchor='middle'>KM</text></svg>";
+    ic.href = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='6' y='6' width='52' height='52' fill='%23F7EEE6' stroke='%23231B3B' stroke-width='4'/><text x='32' y='42' font-family='Georgia,serif' font-weight='bold' font-size='26' fill='%23231B3B' text-anchor='middle'>KM</text></svg>";
     document.head.appendChild(ic);
   }
 
