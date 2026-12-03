@@ -634,6 +634,53 @@
     .contact .hero-links { margin-top: 26px; }
 
 
+    /* ---------- Buddy: Claude on a floating island ---------- */
+    .buddy { position: fixed; right: clamp(8px, 2vw, 22px); bottom: clamp(6px, 1.6vw, 16px); z-index: 50; width: 168px; height: 168px; }
+    .buddy[hidden], .buddy-call[hidden] { display: none; }
+    .buddy-stage { all: unset; display: block; width: 100%; height: 100%; cursor: pointer; border-radius: 50%; }
+    .buddy-stage:focus-visible { outline: 2px solid var(--coral); outline-offset: -10px; }
+    .buddy-stage canvas { width: 100%; height: 100%; display: block; filter: drop-shadow(0 10px 14px rgba(35, 27, 59, 0.22)); }
+    .buddy-hide {
+      position: absolute; top: 10px; right: 8px; width: 24px; height: 24px; border-radius: 50%; cursor: pointer;
+      border: 1px solid var(--ink); background: var(--card); color: var(--ink); font: 600 14px/1 var(--mono);
+      opacity: 0; transform: scale(0.8); transition: opacity 0.2s, transform 0.2s;
+    }
+    .buddy:hover .buddy-hide, .buddy-hide:focus-visible { opacity: 1; transform: none; }
+    @media (hover: none) { .buddy-hide { opacity: 0.75; transform: none; } }
+    .buddy-bubble {
+      position: absolute; right: 120px; bottom: 112px; width: max-content; max-width: min(290px, calc(100vw - 150px));
+      background: var(--card); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 14px 14px 4px 14px;
+      box-shadow: 4px 4px 0 var(--ink); padding: 12px 14px 12px;
+      opacity: 0; transform: translateY(8px) scale(0.96); transform-origin: 100% 100%; pointer-events: none;
+      transition: opacity 0.22s, transform 0.28s cubic-bezier(.2,.9,.3,1.3);
+    }
+    .buddy-bubble.show { opacity: 1; transform: none; pointer-events: auto; }
+    .buddy-name { display: block; font: 600 10px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+    .buddy-say { margin: 0; font-family: var(--serif); font-size: 15.5px; line-height: 1.38; text-wrap: pretty; }
+    .buddy-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .buddy-actions:empty { display: none; }
+    .buddy-chip {
+      font: 500 11.5px/1 var(--mono); padding: 7px 10px; border: 1px solid var(--ink); border-radius: 999px; cursor: pointer;
+      background: transparent; color: var(--ink); text-decoration: none; transition: background 0.15s, color 0.15s;
+    }
+    .buddy-chip:hover, .buddy-chip:focus-visible { background: var(--ink); color: var(--card); }
+    .buddy-chip.primary { background: var(--coral); border-color: var(--coral); color: #1B1430; font-weight: 600; }
+    .buddy-chip.primary:hover { background: var(--ink); border-color: var(--ink); color: var(--card); }
+    .buddy-bubble.menu .buddy-actions { display: grid; grid-template-columns: 1fr 1fr; }
+    .buddy-call {
+      position: fixed; right: 16px; bottom: 16px; z-index: 50; display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+      font: 600 11px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink);
+      background: var(--card); border: 1px solid var(--ink); border-radius: 999px; padding: 8px 12px 8px 9px; box-shadow: 3px 3px 0 var(--ink);
+    }
+    .buddy-call i { width: 14px; height: 10px; background: #D97757; box-shadow: inset 0 -2px 0 #B65A3E; }
+    .buddy-call:hover { background: var(--peach, #F4B3A2); }
+    @media (max-width: 640px) {
+      .buddy { width: 112px; height: 112px; }
+      .buddy-bubble { right: 18px; bottom: 104px; max-width: min(300px, calc(100vw - 36px)); }
+      .buddy-say { font-size: 14.5px; }
+    }
+    @media print { .buddy, .buddy-call { display: none; } }
+
     /* ---------- Lesson drawer ---------- */
     .scrim { position: fixed; inset: 0; background: rgba(35,27,59,0.14); opacity: 0; pointer-events: none; transition: opacity 0.25s; z-index: 60; }
     .scrim.open { opacity: 1; pointer-events: auto; }
@@ -894,6 +941,18 @@
       <span>The 3D transformer is a diagram. The training numbers are real.</span>
     </div>
   </footer>
+
+  <!-- Claude, the guide on the floating island -->
+  <div class="buddy" id="buddy" hidden>
+    <div class="buddy-bubble" id="buddy-bubble" role="status" aria-live="polite">
+      <span class="buddy-name">Claude · your guide</span>
+      <p class="buddy-say"></p>
+      <div class="buddy-actions"></div>
+    </div>
+    <button class="buddy-stage" id="buddy-stage" type="button" aria-label="Claude, your guide. Click for the tour menu"><canvas id="buddy-canvas"></canvas></button>
+    <button class="buddy-hide" id="buddy-hide" type="button" aria-label="Send Claude away">×</button>
+  </div>
+  <button class="buddy-call" id="buddy-call" type="button" hidden><i aria-hidden="true"></i>Call Claude</button>
 
   <!-- Lesson drawer -->
   <div class="scrim" id="scrim"></div>
@@ -1232,6 +1291,7 @@
           if (u >= 1) {
             if (st.hitting) {
               st.mode = 'capture'; st.capT = 0;
+              try { sessionStorage.setItem('caught', '1'); } catch (e) {}
               st.HIT.copy(claudeCenter());
               st.HOVER.copy(st.HIT).add(V(0, 0.7, 0.4));
               st.REST.set(st.HIT.x, ORB_R, st.HIT.z + 0.4);
@@ -3633,6 +3693,412 @@ for step in range(max_steps):
     window.addEventListener('resize', drawSpark);
 
     // =====================================================================
+    // 9. BUDDY: the Claude you caught lives on a little floating island in
+    //    the corner. It wanders, hops, waves, naps when you stop, wakes when
+    //    you scroll, says something about each section, and the menu takes
+    //    you anywhere on the page.
+    // =====================================================================
+    const Buddy = (function () {
+      const root = document.getElementById('buddy');
+      const stage = document.getElementById('buddy-stage');
+      const canvas = document.getElementById('buddy-canvas');
+      const bubble = document.getElementById('buddy-bubble');
+      const sayEl = bubble.querySelector('.buddy-say');
+      const actEl = bubble.querySelector('.buddy-actions');
+      const callBtn = document.getElementById('buddy-call');
+      const hideBtn = document.getElementById('buddy-hide');
+      const CL = ['#D97757', '#EE9877', '#B65A3E', '#8E432E'];
+      const GW = 22, GH = 16, PX = 0.05;
+      const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const clamp01 = (x) => Math.max(0, Math.min(1, x));
+      const eOut = (x) => 1 - Math.pow(1 - x, 3);
+
+      const SECTIONS = [
+        { id: 'lab', label: 'Top', line: "Hi again. That's a real transformer up there: drag to spin it, and click any block for its lesson." },
+        { id: 'writing', label: 'Lessons', line: 'One lesson for every block of the model. Open any card, I\'ll wait.' },
+        { id: 'research', label: 'Research', line: 'The paper. Press "Align weights" and watch the loss roll downhill.' },
+        { id: 'projects', label: 'Projects', line: () => innerWidth > 760 ? 'Six builds. Keep scrolling: each sheet slides over the last.' : 'Six builds, from a hallucination gate to a two-armed robot.' },
+        { id: 'highlights', label: 'Highlights', line: 'The highlight reel. HackIIITD took 35 straight hours, and second place made it worth it.' },
+        { id: 'about', label: 'About', line: 'His model card. Click a layer of the stack to pull it out.' },
+        { id: 'contact', label: 'Contact', line: "That's the tour. If memory or continual learning is your thing, say hi." }
+      ].filter((s) => document.getElementById(s.id));
+
+      // ---------- pixel Claude, with variants: run frame, eye direction, blink, arms, sitting
+      function grid({ frame = 0, eye = 0, blink = false, arms = 'side', sit = false } = {}) {
+        const g = Array.from({ length: GH }, () => Array(GW).fill(null));
+        const put = (x, y, c) => { if (x >= 0 && x < GW && y >= 0 && y < GH) g[y][x] = c; };
+        const bob = sit ? 0 : frame % 2;
+        const top = sit ? 5 : 2, bot = sit ? 13 : 10;
+        for (let y = top; y <= bot; y++) for (let x = 3; x <= 18; x++) {
+          let c = 0;
+          if (y === top) c = 1;
+          if (y === bot || x === 18) c = 2;
+          put(x, y - bob, c);
+        }
+        const ay = sit ? 8 : 5;
+        const armL = arms === 'up' || arms === 'left', armR = arms === 'up' || arms === 'right';
+        for (let k = 0; k < 3; k++) {
+          if (armL) { put(1, ay - 1 - k - bob, 0); put(2, ay - k - bob, 0); put(0, ay - 2 - k - bob, 2); }
+          else { put(0, ay + k - bob, 2); put(1, ay + k - bob, 0); put(2, ay + k - bob, 0); }
+          if (armR) { put(20, ay - 1 - k - bob, 0); put(19, ay - k - bob, 0); put(21, ay - 2 - k - bob, 2); }
+          else { put(19, ay + k - bob, 0); put(20, ay + k - bob, 0); put(21, ay + k - bob, 2); }
+        }
+        const ey = top + 2 - bob;
+        const eyeRows = blink ? [ey + 2] : [ey, ey + 1, ey + 2];
+        eyeRows.forEach((y) => { [7, 8, 13, 14].forEach((x) => put(x + eye, y, 'eye')); });
+        if (!sit) {
+          const lift = [[0, 2, 0, 2], [0, 0, 0, 0], [2, 0, 2, 0], [0, 0, 0, 0]][frame];
+          [4, 8, 12, 16].forEach((lx, i) => {
+            for (let y = 11 - bob; y <= 14 - lift[i] - bob; y++) { const c = y === 14 - lift[i] - bob ? 3 : 2; put(lx, y, c); put(lx + 1, y, c); }
+          });
+        } else {
+          [4, 8, 12, 16].forEach((lx) => { put(lx, 14, 3); put(lx + 1, 14, 3); });
+        }
+        return g;
+      }
+      function pixTex(draw, w, h) {
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        draw(c.getContext('2d'));
+        const t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+        return t;
+      }
+      const cache = new Map();
+      function tex(opt) {
+        const k = JSON.stringify(opt);
+        if (!cache.has(k)) {
+          const g = grid(opt);
+          cache.set(k, pixTex((x2) => g.forEach((row, y) => row.forEach((v, x) => {
+            if (v === null) return;
+            x2.fillStyle = v === 'eye' ? '#120D1E' : CL[v];
+            x2.fillRect(x, y, 1, 1);
+          })), GW, GH));
+        }
+        return cache.get(k);
+      }
+      const zTex = () => pixTex((x2) => { x2.fillStyle = '#FDF8F2'; x2.fillRect(0, 0, 5, 1); x2.fillRect(3, 1, 1, 1); x2.fillRect(2, 2, 1, 1); x2.fillRect(1, 3, 1, 1); x2.fillRect(0, 4, 5, 1); }, 5, 5);
+      const bangTex = () => pixTex((x2) => {
+        x2.fillStyle = '#FDF8F2'; x2.fillRect(1, 0, 7, 11); x2.fillRect(0, 1, 9, 9);
+        x2.fillStyle = '#120D1E'; x2.fillRect(4, 2, 1, 5); x2.fillRect(4, 8, 1, 1);
+      }, 9, 11);
+      const heartTex = () => pixTex((x2) => {
+        x2.fillStyle = '#E07A5F';
+        [[1, 0], [2, 0], [4, 0], [5, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [1, 3], [2, 3], [3, 3], [4, 3], [5, 3], [2, 4], [3, 4], [4, 4], [3, 5]].forEach(([x, y]) => x2.fillRect(x, y, 1, 1));
+      }, 7, 6);
+
+      // ---------- scene
+      let renderer, scene, camera, raf = 0, last = 0, running = false;
+      let world, isl, claude, cMat, shadow, coins = [], zs = [], bang, heart;
+      const st = {
+        mode: 'enter', t: 0, modeT: 0, x: 0, tx: 0, dir: 1, y: 0, eye: 0, blinkAt: 2, blink: 0,
+        nextAt: 3, lastInput: 0, scrollV: 0, lastScrollY: scrollY, tilt: 0, spin: 0, arms: 'side', sit: false, frame: 0,
+        bangT: -1, heartT: -1, pokes: [], ptrX: innerWidth / 2
+      };
+
+      function build() {
+        renderer = K3.makeRenderer(canvas, { exposure: 1.05, shadows: false });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(28, 1, 0.1, 40);
+        camera.position.set(0, 0.95, 6.1);
+        camera.lookAt(0, -0.42, 0);
+        K3.duskLights(renderer, scene, { span: 3, key: [3, 6, 5] });
+        scene.traverse((o) => { if (o.isLight && o.shadow) o.castShadow = false; });
+
+        world = new THREE.Group();
+        scene.add(world);
+        isl = K3.island({ radius: 1.2, depth: 1.15, seed: 7 });
+        world.add(isl);
+        // a few pixel flowers and tufts on the turf
+        const tuft = new THREE.BoxGeometry(0.07, 0.07, 0.07);
+        [['#E07A5F', -0.85, 0.35], ['#F2B24C', 0.9, -0.25], ['#F4B3A2', -0.4, -0.75], ['#A99FD6', 0.55, 0.7], ['#F2B24C', -0.95, -0.35], ['#E07A5F', 0.25, -0.9]].forEach(([c, x, z]) => {
+          const stem = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.1, 0.025), K3.mat('#6A5596', { roughness: 0.8 }));
+          stem.position.set(x, 0.05, z); isl.add(stem);
+          const f = new THREE.Mesh(tuft, K3.mat(c, { roughness: 0.6, emissive: new THREE.Color(c), emissiveIntensity: 0.12 }));
+          f.position.set(x, 0.13, z); isl.add(f);
+        });
+        // orbiting coins, as in the banner
+        const coinGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.03, 20);
+        const coinMat = K3.mat('#F2B24C', { metalness: 0.75, roughness: 0.3, clearcoat: 0.6 });
+        for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(coinGeo, coinMat); c.rotation.x = Math.PI / 2; world.add(c); coins.push(c); }
+
+        cMat = new THREE.MeshBasicMaterial({ map: tex({}), transparent: true, alphaTest: 0.5, toneMapped: false, side: THREE.DoubleSide });
+        claude = new THREE.Mesh(new THREE.PlaneGeometry(GW * PX, GH * PX), cMat);
+        claude.position.y = GH * PX / 2;
+        scene.add(claude);
+        const sc = document.createElement('canvas'); sc.width = sc.height = 64;
+        const sx = sc.getContext('2d'), gr = sx.createRadialGradient(32, 32, 2, 32, 32, 30);
+        gr.addColorStop(0, 'rgba(35,27,59,0.45)'); gr.addColorStop(1, 'rgba(35,27,59,0)');
+        sx.fillStyle = gr; sx.fillRect(0, 0, 64, 64);
+        shadow = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.4), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }));
+        shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.012;
+        scene.add(shadow);
+        const zt = zTex();
+        for (let i = 0; i < 3; i++) {
+          const z = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.11), new THREE.MeshBasicMaterial({ map: zt, transparent: true, alphaTest: 0.5, toneMapped: false }));
+          z.visible = false; scene.add(z); zs.push(z);
+        }
+        bang = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.245), new THREE.MeshBasicMaterial({ map: bangTex(), transparent: true, alphaTest: 0.5, toneMapped: false }));
+        bang.visible = false; scene.add(bang);
+        heart = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.17), new THREE.MeshBasicMaterial({ map: heartTex(), transparent: true, alphaTest: 0.5, toneMapped: false }));
+        heart.visible = false; scene.add(heart);
+        size();
+      }
+      function size() {
+        const w = stage.clientWidth || 160, h = stage.clientHeight || 160;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h; camera.updateProjectionMatrix();
+      }
+
+      // ---------- behaviour
+      function setMode(m) { st.mode = m; st.modeT = 0; st.arms = 'side'; st.sit = false; }
+      function pickNext() {
+        if (REDUCED) { setMode('idle'); st.nextAt = 4; return; }
+        const r = Math.random();
+        if (r < 0.38) { setMode('walk'); st.tx = (Math.random() * 1.2 - 0.6); if (Math.abs(st.tx - st.x) < 0.25) st.tx = -st.x; }
+        else if (r < 0.55) setMode('hop');
+        else if (r < 0.7) setMode('wave');
+        else if (r < 0.82) setMode('look');
+        else setMode('idle');
+        st.nextAt = 2.5 + Math.random() * 4;
+      }
+      function poke() {
+        st.lastInput = st.t;
+        if (st.mode === 'sleep') { wake(); return; }
+        const now = st.t;
+        st.pokes = st.pokes.filter((p) => now - p < 2.2); st.pokes.push(now);
+        if (st.pokes.length >= 4) { st.pokes = []; st.heartT = 0; setMode('hop'); say("Okay, okay. I like you too.", []); return; }
+        setMode('hop');
+        if (bubble.classList.contains('menu')) closeBubble(); else openMenu();
+      }
+      function wake() { setMode('hop'); st.bangT = 0; }
+
+      // ---------- speech
+      let hideTimer = 0, cur = null, quietUntil = 0;
+      function say(text, actions, { hold = 7000, menu = false } = {}) {
+        sayEl.textContent = text;
+        actEl.replaceChildren(...actions.map((a) => {
+          const b = document.createElement(a.href ? 'a' : 'button');
+          b.className = 'buddy-chip' + (a.primary ? ' primary' : '');
+          b.textContent = a.label;
+          if (a.href) b.href = a.href; else { b.type = 'button'; b.addEventListener('click', (e) => { e.stopPropagation(); a.go(); }); }
+          return b;
+        }));
+        bubble.classList.toggle('menu', menu);
+        bubble.classList.add('show');
+        clearTimeout(hideTimer);
+        if (hold) hideTimer = setTimeout(closeBubble, hold);
+      }
+      function closeBubble() { bubble.classList.remove('show', 'menu'); clearTimeout(hideTimer); }
+      bubble.addEventListener('pointerenter', () => clearTimeout(hideTimer));
+      bubble.addEventListener('pointerleave', () => { if (!bubble.classList.contains('menu')) hideTimer = setTimeout(closeBubble, 2500); });
+
+      function travel(id) {
+        const target = document.getElementById(id);
+        if (!target) return;
+        closeBubble();
+        setMode('travel');
+        quietUntil = performance.now() + 2600;
+        target.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
+        const s = SECTIONS.find((q) => q.id === id);
+        if (s) { seen.add(id); setTimeout(() => { cur = id; sayFor(s); }, REDUCED ? 150 : 1100); }
+      }
+      function nextOf(id) { const i = SECTIONS.findIndex((s) => s.id === id); return SECTIONS[i + 1]; }
+      function sayFor(s) {
+        const n = nextOf(s.id);
+        const acts = [];
+        if (n) acts.push({ label: 'Next: ' + n.label + ' ↓', primary: true, go: () => travel(n.id) });
+        acts.push({ label: 'Tour menu', go: openMenu });
+        say(typeof s.line === 'function' ? s.line() : s.line, acts);
+      }
+      function openMenu() {
+        const acts = SECTIONS.filter((s) => s.id !== 'lab').map((s) => ({ label: s.label, go: () => travel(s.id) }));
+        acts.push({ label: 'Blog ↗', href: 'blog.html' });
+        acts.push({ label: 'Play catch again', go: () => { try { sessionStorage.removeItem('introSeen'); } catch (e) {} location.href = location.pathname + '?intro'; } });
+        say('Where to?', acts, { hold: 0, menu: true });
+      }
+
+      // a line for each section, the first time it reaches the middle of the screen
+      const seen = new Set();
+      function watchSections() {
+        const io = new IntersectionObserver((ents) => {
+          ents.forEach((e) => {
+            if (!e.isIntersecting) return;
+            const s = SECTIONS.find((q) => q.id === e.target.id);
+            if (!s || s.id === cur) return;
+            cur = s.id;
+            if (performance.now() < quietUntil || seen.has(s.id) || root.hidden) return;
+            seen.add(s.id);
+            if (s.id === 'lab') return;
+            if (st.mode === 'sleep') wake();
+            setTimeout(() => { if (cur === s.id && !bubble.classList.contains('menu')) sayFor(s); }, 350);
+          });
+        }, { rootMargin: '-45% 0px -45% 0px' });
+        SECTIONS.forEach((s) => io.observe(document.getElementById(s.id)));
+      }
+
+      // ---------- frame
+      function frame(ts) {
+        raf = requestAnimationFrame(frame);
+        const dt = Math.min((ts - (last || ts)) / 1000, 1 / 20);
+        last = ts;
+        st.t += dt; st.modeT += dt;
+
+        // scroll speed drives the island's lean and wakes Claude up
+        const dy = scrollY - st.lastScrollY; st.lastScrollY = scrollY;
+        st.scrollV += (dy / Math.max(dt, 1 / 120) - st.scrollV) * Math.min(1, dt * 6);
+        const fast = Math.abs(st.scrollV) > 500;
+        if (Math.abs(dy) > 0) st.lastInput = st.t;
+        if (st.mode === 'sleep' && Math.abs(dy) > 4) wake();
+        if (st.mode !== 'sleep' && st.mode !== 'enter' && st.t - st.lastInput > 32 && !bubble.classList.contains('show')) setMode('sleep');
+
+        // modes
+        let runAnim = false, lift = 0;
+        switch (st.mode) {
+          case 'enter': {
+            const k = clamp01(st.modeT / 1.1);
+            world.position.y = -2.4 * (1 - eOut(k));
+            st.arms = k > 0.75 ? 'up' : 'side';
+            if (st.modeT > 1.6) { setMode('idle'); st.nextAt = 3; }
+            break;
+          }
+          case 'walk': {
+            const d = st.tx - st.x;
+            st.dir = Math.sign(d) || st.dir;
+            st.x += Math.sign(d) * Math.min(Math.abs(d), dt * 0.55);
+            runAnim = true;
+            if (Math.abs(d) < 0.01) setMode('idle');
+            break;
+          }
+          case 'hop': {
+            const k = clamp01(st.modeT / 0.5);
+            lift = Math.sin(k * Math.PI) * 0.32;
+            st.arms = 'up';
+            if (k >= 1) setMode('idle');
+            break;
+          }
+          case 'wave': {
+            st.arms = Math.floor(st.modeT * 4) % 2 ? 'right' : 'side';
+            if (st.modeT > 1.8) setMode('idle');
+            break;
+          }
+          case 'look': {
+            st.eye = st.modeT < 0.9 ? -1 : st.modeT < 1.8 ? 1 : 0;
+            if (st.modeT > 2.4) setMode('idle');
+            break;
+          }
+          case 'travel': {
+            const k = clamp01(st.modeT / 1.0);
+            lift = Math.abs(Math.sin(k * Math.PI * 3)) * 0.26 * (1 - k * 0.5);
+            st.spin = REDUCED ? 0 : eOut(k) * Math.PI * 2;
+            st.arms = 'up';
+            runAnim = true;
+            if (k >= 1) { st.spin = 0; setMode('idle'); st.nextAt = 4; }
+            break;
+          }
+          case 'sleep': st.sit = true; break;
+          default: break;
+        }
+        if (st.mode === 'idle' && fast && !REDUCED) runAnim = true;
+        if (st.mode === 'idle' && st.modeT > st.nextAt) pickNext();
+
+        // eyes follow the pointer when nothing else is steering them
+        if (st.mode !== 'look' && st.mode !== 'walk') {
+          const r = stage.getBoundingClientRect();
+          const dx = st.ptrX - (r.left + r.width / 2);
+          st.eye = Math.abs(dx) < 70 ? 0 : Math.sign(dx);
+        } else if (st.mode === 'walk') st.eye = st.dir;
+        // blinking
+        if (st.t > st.blinkAt) { st.blink = 0.13; st.blinkAt = st.t + 2 + Math.random() * 3.5; }
+        st.blink -= dt;
+
+        if (runAnim) st.frame = Math.floor(st.t * (fast ? 14 : 9)) % 4; else st.frame = 0;
+        const opt = { frame: st.frame, eye: st.eye, blink: st.sit || st.blink > 0, arms: st.arms, sit: st.sit };
+        cMat.map = tex(opt);
+
+        // place everything
+        const bob = REDUCED ? 0 : Math.sin(st.t * 1.6) * 0.06;
+        if (st.mode !== 'enter') world.position.y = bob;
+        st.tilt += ((REDUCED ? 0 : Math.max(-0.22, Math.min(0.22, -st.scrollV / 5000))) - st.tilt) * Math.min(1, dt * 5);
+        world.rotation.x = st.tilt;
+        world.rotation.y = st.spin + (REDUCED ? 0 : Math.sin(st.t * 0.35) * 0.25);
+        claude.position.set(st.x, world.position.y + GH * PX / 2 + lift, 0.05 + st.tilt * 0.5);
+        claude.scale.x = st.mode === 'walk' && st.dir < 0 ? -1 : 1;
+        claude.rotation.x = st.tilt * 0.6;
+        shadow.position.set(st.x, world.position.y + 0.012, 0.05);
+        shadow.scale.setScalar(1 - Math.min(0.5, lift * 1.2));
+        coins.forEach((c, i) => {
+          const a = st.t * 0.7 + i * (Math.PI * 2 / 3);
+          c.position.set(Math.cos(a) * 1.4, 0.6 + Math.sin(st.t * 1.3 + i) * 0.12, Math.sin(a) * 0.6 - 0.1);
+          c.rotation.z = st.t * 2 + i;
+        });
+        zs.forEach((z, i) => {
+          z.visible = st.mode === 'sleep';
+          if (!z.visible) return;
+          const p = ((st.t * 0.45 + i / 3) % 1);
+          z.position.set(st.x + 0.35 + p * 0.3 + Math.sin(p * 6 + i) * 0.04, world.position.y + 0.55 + p * 0.65, 0.1);
+          z.scale.setScalar(0.6 + p * 0.8);
+          z.material.opacity = 1 - p;
+        });
+        if (st.bangT >= 0) { st.bangT += dt; bang.visible = st.bangT < 0.9; bang.position.set(st.x + 0.42, claude.position.y + 0.45, 0.1); if (!bang.visible) st.bangT = -1; }
+        if (st.heartT >= 0) {
+          st.heartT += dt; heart.visible = st.heartT < 1.4;
+          heart.position.set(st.x, claude.position.y + 0.42 + st.heartT * 0.3, 0.1);
+          heart.scale.setScalar(1 + Math.sin(st.heartT * 12) * 0.08);
+          if (!heart.visible) st.heartT = -1;
+        }
+        renderer.render(scene, camera);
+      }
+      function play(on) {
+        if (on === running) return;
+        running = on;
+        if (on) { last = 0; raf = requestAnimationFrame(frame); } else cancelAnimationFrame(raf);
+      }
+
+      // ---------- show, hide, and come back
+      function show(first) {
+        root.hidden = false; callBtn.hidden = true;
+        try { localStorage.removeItem('buddyHidden'); } catch (e) {}
+        size();
+        setMode('enter'); st.lastInput = st.t;
+        play(!document.hidden);
+        if (first) {
+          let caught = false;
+          try { caught = sessionStorage.getItem('caught') === '1'; } catch (e) {}
+          setTimeout(() => say(caught ? "You caught me. Fair's fair, I'll show you around." : "Hi, I'm Claude. I'll show you around.", [
+            { label: 'Show me around', primary: true, go: () => travel(SECTIONS[1] ? SECTIONS[1].id : 'research') },
+            { label: 'Tour menu', go: openMenu }
+          ], { hold: 9000 }), 1300);
+        }
+      }
+      function hide() {
+        closeBubble(); root.hidden = true; callBtn.hidden = false; play(false);
+        try { localStorage.setItem('buddyHidden', '1'); } catch (e) {}
+      }
+
+      function init() {
+        if (!root) return;
+        try { build(); } catch (e) { return; }
+        stage.addEventListener('click', poke);
+        hideBtn.addEventListener('click', (e) => { e.stopPropagation(); hide(); });
+        callBtn.addEventListener('click', () => show(false));
+        addEventListener('pointermove', (e) => { st.ptrX = e.clientX; st.lastInput = st.t; if (st.mode === 'sleep' && e.target.closest && e.target.closest('#buddy')) wake(); }, { passive: true });
+        addEventListener('resize', size);
+        document.addEventListener('visibilitychange', () => play(!document.hidden && !root.hidden));
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeBubble(); });
+        document.addEventListener('click', (e) => { if (bubble.classList.contains('menu') && !root.contains(e.target)) closeBubble(); });
+        watchSections();
+        let hidden = false;
+        try { hidden = localStorage.getItem('buddyHidden') === '1'; } catch (e) {}
+        if (hidden) { callBtn.hidden = false; return; }
+        show(true);
+      }
+      return { init };
+    })();
+
+    // =====================================================================
     // 7. BOOT
     // =====================================================================
     setupMotion();
@@ -3643,6 +4109,7 @@ for step in range(max_steps):
       Stack.init(STACK_COLORS);
       updateReadout(true);
       trainLoop();
+      Buddy.init();
       const m = location.hash.match(/^#lesson\/([\w-]+)/);
       if (m) openLesson(m[1]);
     });
