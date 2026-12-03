@@ -25,6 +25,52 @@
   <link rel="stylesheet" href="assets/base.css">
   <style>
 
+    /* ---------- Intro: the capture ---------- */
+    html.intro-lock, html.intro-lock body { overflow: hidden; }
+    .intro { position: fixed; inset: 0; z-index: 200; background: #0B0816; transition: opacity 0.4s; }
+    .intro.intro-off { display: none; }
+    .intro canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.9s; }
+    .intro.live canvas { opacity: 1; }
+    .intro-bar {
+      position: absolute; left: 0; right: 0; height: 10vh; z-index: 2; background: #0B0816;
+      display: flex; align-items: center; justify-content: space-between; padding: 0 clamp(16px, 4vw, 48px);
+      font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #9F95C9;
+      transition: transform 0.9s cubic-bezier(.7,0,.2,1);
+    }
+    .intro-bar.top { top: 0; transform: translateY(-100%); }
+    .intro-bar.bottom { bottom: 0; transform: translateY(100%); }
+    .intro.live .intro-bar { transform: none; }
+    .intro-bar span { opacity: 0; transition: opacity 0.8s 0.6s; }
+    .intro.live .intro-bar span { opacity: 1; }
+    .intro-dots { display: inline-flex; gap: 8px; }
+    .intro-dots i { width: 7px; height: 7px; border: 1px solid #9F95C9; transition: background 0.2s, box-shadow 0.2s, border-color 0.2s; }
+    .intro-dots i.on { background: #FF8566; border-color: #FF8566; box-shadow: 0 0 10px 2px rgba(255, 133, 102, 0.6); }
+    .intro-half { position: absolute; left: 0; right: 0; height: 50%; z-index: 3; opacity: 0; transition: transform 0.85s cubic-bezier(.75,0,.2,1), opacity 0.1s; }
+    .intro-half.top { top: 0; background: linear-gradient(180deg, #A46F3B 0%, #8A4D21 55%, #6E3211 100%); }
+    .intro-half.bottom { bottom: 0; background: linear-gradient(180deg, #24162A 0%, #1F1727 100%); }
+    .intro-line {
+      position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; z-index: 4; background: #FFFFFF;
+      box-shadow: 0 0 14px 4px rgba(255, 255, 255, 0.95), 0 0 70px 22px rgba(255, 214, 190, 0.65), 0 0 180px 60px rgba(255, 133, 102, 0.35);
+      transform: scaleX(0); opacity: 0; transition: transform 0.42s cubic-bezier(.2,.8,.2,1), opacity 0.5s;
+    }
+    .intro.seam { background: transparent; }
+    .intro.seam canvas, .intro.seam .intro-bar { opacity: 0; transition: opacity 0.08s; }
+    .intro.seam .intro-half { opacity: 1; }
+    .intro.seam .intro-line { transform: scaleX(1); opacity: 1; }
+    .intro.open .intro-half.top { transform: translateY(-100%); }
+    .intro.open .intro-half.bottom { transform: translateY(100%); }
+    .intro.open .intro-line { opacity: 0; transition-delay: 0.3s; }
+    .intro.gone { opacity: 0; pointer-events: none; }
+    .intro-skip {
+      position: absolute; right: clamp(16px, 4vw, 48px); bottom: calc(10vh + 16px); z-index: 5; cursor: pointer;
+      font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: #CFC6F0;
+      background: rgba(11, 8, 22, 0.55); border: 1px solid rgba(207, 198, 240, 0.45); padding: 7px 12px;
+      backdrop-filter: blur(6px); transition: background 0.2s, color 0.2s;
+    }
+    .intro-skip:hover { background: #CFC6F0; color: #0B0816; }
+    .intro.seam .intro-skip { display: none; }
+    @media (max-width: 640px) { .intro-bar { font-size: 9.5px; letter-spacing: 0.1em; } .intro-bar.top span + span { display: none; } }
+
     /* ---------- Lab (hero) ---------- */
     .lab {
       display: grid;
@@ -612,6 +658,25 @@
   </style>
 </head>
 <body>
+  <div class="intro" id="intro" aria-hidden="true">
+    <canvas id="intro-canvas"></canvas>
+    <div class="intro-bar top"><span>Krishna Mudgal</span><span>ML research engineer · New Delhi</span></div>
+    <div class="intro-bar bottom"><span class="intro-dots"><i></i><i></i><i></i></span><span>Capturing a model</span></div>
+    <div class="intro-half top"></div>
+    <div class="intro-half bottom"></div>
+    <div class="intro-line"></div>
+    <button class="intro-skip" id="intro-skip" type="button">Skip intro</button>
+  </div>
+  <script>
+    (function () {
+      var off = false;
+      try { off = sessionStorage.getItem('introSeen') === '1' || /[?&]nointro\b/.test(location.search); } catch (e) {}
+      if (/[?&]intro\b/.test(location.search)) off = false;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) off = true;
+      if (off) document.getElementById('intro').classList.add('intro-off');
+      else document.documentElement.classList.add('intro-lock');
+    })();
+  </script>
   <div class="paper-grain" aria-hidden="true"></div>
 
   <header class="site-header">
@@ -828,7 +893,471 @@
   import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
   import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
   import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+  import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+  import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+  import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+  import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+  import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+  import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
   const K3 = window.makeK3({ THREE, OrbitControls, RoundedBoxGeometry, RoomEnvironment });
+    // =====================================================================
+    // 0. INTRO: a first-person capture, HD-2D style. Claude is a pixel
+    //    sprite in a lit 3D dusk field; depth of field, bloom, grain and a
+    //    letterbox frame it. The orb's glowing seam opens onto the site.
+    //    Once per visit, skippable, skipped for reduced motion.
+    // =====================================================================
+    const Intro = (function () {
+      const el = document.getElementById('intro');
+      const CLAUDE = ['#D97757', '#EE9877', '#B65A3E', '#8E432E'];   // base, light, shade, deep
+      const FREEZE = (() => { const v = parseFloat(new URLSearchParams(location.search).get('introAt')); return isNaN(v) ? -1 : v; })();
+      let skyMat, renderer, scene, camera, composer, bokeh, bloom, grade, raf = 0, t0 = 0, done = false, phase = 0;
+      let sprite, spriteMat, shadow, frames = {}, cubes, cubeData = [], orb, lid, button, trail, trailPts = [], sparks, sparkData = [], grass;
+      const ORB_R = 0.3;
+      const SUN = new THREE.Vector3(0.32, 0.07, -1).normalize();
+
+      const clamp01 = (x) => Math.max(0, Math.min(1, x));
+      const seg = (t, a, b) => clamp01((t - a) / (b - a));
+      const eOut = (x) => 1 - Math.pow(1 - x, 3);
+      const eIn = (x) => x * x * x;
+      const eInOut = (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+      const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+      // ---------- Claude as pixel art: 22 × 16, four run frames, front and back
+      const GW = 22, GH = 16, PX = 0.05;
+      function claudeGrid(frame, front) {
+        const g = Array.from({ length: GH }, () => Array(GW).fill(null));
+        const bob = frame % 2;                      // body lifts on frames 1 and 3
+        const put = (x, y, c) => { if (x >= 0 && x < GW && y >= 0 && y < GH) g[y][x] = c; };
+        for (let y = 2; y <= 10; y++) for (let x = 3; x <= 18; x++) {
+          let c = 0;
+          if (y === 2) c = 1;
+          if (y === 10 || x === 18) c = 2;
+          put(x, y - bob, c);
+        }
+        for (let y = 5; y <= 7; y++) { put(0, y - bob, 2); put(1, y - bob, 0); put(2, y - bob, 0); put(19, y - bob, 0); put(20, y - bob, 0); put(21, y - bob, 2); }
+        if (front) for (let y = 4; y <= 6; y++) { put(7, y - bob, 'eye'); put(8, y - bob, 'eye'); put(13, y - bob, 'eye'); put(14, y - bob, 'eye'); }
+        const lift = [[0, 2, 0, 2], [0, 0, 0, 0], [2, 0, 2, 0], [0, 0, 0, 0]][frame];
+        [4, 8, 12, 16].forEach((lx, i) => {
+          for (let y = 11 - bob; y <= 14 - lift[i] - bob; y++) { put(lx, y, y === 14 - lift[i] - bob ? 3 : 2); put(lx + 1, y, y === 14 - lift[i] - bob ? 3 : 2); }
+        });
+        return g;
+      }
+      function gridTexture(g) {
+        const c = document.createElement('canvas');
+        c.width = GW; c.height = GH;
+        const x2 = c.getContext('2d');
+        g.forEach((row, y) => row.forEach((v, x) => {
+          if (v === null) return;
+          x2.fillStyle = v === 'eye' ? '#120D1E' : CLAUDE[v];
+          x2.fillRect(x, y, 1, 1);
+        }));
+        const t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+        return t;
+      }
+
+      // ---------- sky: a graded dome with a low sun and the first stars
+      function makeSky() {
+        const mat = new THREE.ShaderMaterial({
+          side: THREE.BackSide, depthWrite: false, fog: false,
+          uniforms: { sunDir: { value: SUN }, uTime: { value: 0 } },
+          vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+          fragmentShader: `
+            varying vec3 vDir; uniform vec3 sunDir; uniform float uTime;
+            float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+            void main(){
+              float h = vDir.y;
+              vec3 zen = vec3(0.012, 0.009, 0.035), mid = vec3(0.07, 0.035, 0.13), hor = vec3(0.62, 0.22, 0.15), below = vec3(0.03, 0.02, 0.05);
+              vec3 c = mix(hor, mid, smoothstep(0.0, 0.16, h));
+              c = mix(c, zen, smoothstep(0.18, 0.7, h));
+              c = mix(c, below, smoothstep(0.0, 0.06, -h));
+              float s = max(dot(vDir, sunDir), 0.0);
+              c += vec3(1.0, 0.42, 0.22) * pow(s, 10.0) * 0.4 * smoothstep(-0.05, 0.1, h + 0.1);
+              c += vec3(1.0, 0.72, 0.48) * pow(s, 1400.0) * 6.0;
+              vec3 q = floor(vDir * 340.0);
+              float st = step(0.9982, hash(q)) * smoothstep(0.2, 0.55, h);
+              c += st * vec3(0.85, 0.82, 1.0) * (0.55 + 0.45 * sin(uTime * 2.3 + q.x * 1.7));
+              gl_FragColor = vec4(c, 1.0);
+            }`
+        });
+        const sky = new THREE.Mesh(new THREE.SphereGeometry(160, 48, 24), mat);
+        sky.userData.mat = mat;
+        return sky;
+      }
+
+      // ---------- grass: thousands of thin blades swaying in the wind
+      function makeGrass() {
+        const blade = new THREE.PlaneGeometry(0.045, 0.42, 1, 3);
+        blade.translate(0, 0.21, 0);
+        const pos = blade.attributes.position;
+        for (let i = 0; i < pos.count; i++) { const y = pos.getY(i); pos.setX(i, pos.getX(i) * (1 - y / 0.46)); }
+        const mat = new THREE.MeshStandardMaterial({ color: '#2A2240', roughness: 0.9, side: THREE.DoubleSide });
+        const shared = { value: 0 };
+        mat.onBeforeCompile = (sh) => {
+          sh.uniforms.uTime = shared;
+          sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+            vec4 ip = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+            float w = sin(uTime * 1.6 + ip.x * 0.7 + ip.z * 0.45) * 0.5 + sin(uTime * 3.1 + ip.z * 1.3) * 0.2;
+            transformed.x += w * 0.12 * (position.y / 0.42) * (position.y / 0.42);`);
+        };
+        const N = 9000;
+        const mesh = new THREE.InstancedMesh(blade, mat, N);
+        const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
+        const col = new THREE.Color();
+        let seed = 7;
+        const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+        for (let i = 0; i < N; i++) {
+          p.set((rnd() - 0.5) * 22, 0, 9 - rnd() * 26);
+          e.set((rnd() - 0.5) * 0.3, rnd() * Math.PI, (rnd() - 0.5) * 0.3);
+          q.setFromEuler(e);
+          const k = 0.6 + rnd() * 0.9;
+          s.set(1, k, 1);
+          m.compose(p, q, s);
+          mesh.setMatrixAt(i, m);
+          col.set(rnd() < 0.5 ? '#2E2547' : '#3A2C52').lerp(new THREE.Color('#7A4A5C'), rnd() * 0.35);
+          mesh.setColorAt(i, col);
+        }
+        mesh.userData.time = shared;
+        return mesh;
+      }
+
+      // ---------- the capture orb: lacquered violet base, champagne-gold lid, coral button
+      function makeOrb() {
+        const g = new THREE.Group();
+        const base = new THREE.Mesh(new THREE.SphereGeometry(ORB_R, 64, 32, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+          new THREE.MeshPhysicalMaterial({ color: '#2B2150', roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.12, metalness: 0.1, envMapIntensity: 0.6 }));
+        base.castShadow = true;
+        g.add(base);
+        const hinge = new THREE.Group();
+        hinge.position.set(0, 0, -ORB_R);
+        const lidMesh = new THREE.Mesh(new THREE.SphereGeometry(ORB_R, 64, 32, 0, Math.PI * 2, 0, Math.PI / 2),
+          new THREE.MeshPhysicalMaterial({ color: '#B98A4E', roughness: 0.42, metalness: 0.85, clearcoat: 0.35, clearcoatRoughness: 0.3, envMapIntensity: 0.55 }));
+        lidMesh.position.z = ORB_R; lidMesh.castShadow = true;
+        hinge.add(lidMesh);
+        const inner = new THREE.Mesh(new THREE.CircleGeometry(ORB_R * 0.98, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color('#FF9A7A').multiplyScalar(2.2), toneMapped: false }));
+        inner.rotation.x = Math.PI / 2; inner.position.set(0, -0.002, ORB_R);
+        hinge.add(inner);
+        g.add(hinge);
+        const core = new THREE.Mesh(new THREE.CircleGeometry(ORB_R * 0.98, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color('#FF9A7A').multiplyScalar(2.2), toneMapped: false }));
+        core.rotation.x = -Math.PI / 2; core.position.y = 0.002;
+        g.add(core);
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(ORB_R * 1.008, ORB_R * 1.008, ORB_R * 0.05, 72, 1, true),
+          new THREE.MeshStandardMaterial({ color: '#0E0A1A', roughness: 0.35, metalness: 0.6, side: THREE.DoubleSide }));
+        g.add(band);
+        const ring = new THREE.Mesh(new THREE.CylinderGeometry(ORB_R * 0.27, ORB_R * 0.27, 0.04, 48),
+          new THREE.MeshStandardMaterial({ color: '#0E0A1A', roughness: 0.3, metalness: 0.7 }));
+        ring.rotation.x = Math.PI / 2; ring.position.z = ORB_R * 0.995;
+        g.add(ring);
+        const btn = new THREE.Mesh(new THREE.CylinderGeometry(ORB_R * 0.16, ORB_R * 0.16, 0.05, 48),
+          new THREE.MeshBasicMaterial({ color: new THREE.Color('#FF8566'), toneMapped: false }));
+        btn.rotation.x = Math.PI / 2; btn.position.z = ORB_R * 1.02;
+        g.add(btn);
+        g.userData = { lid: hinge, button: btn, core };
+        return g;
+      }
+
+      function build() {
+        const sky = makeSky(); skyMat = sky.userData.mat; scene.add(sky);
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshStandardMaterial({ color: '#17122A', roughness: 1 }));
+        ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
+        scene.add(ground);
+        grass = makeGrass();
+        scene.add(grass);
+        // distant floating islands as dark silhouettes against the glow
+        const hillMat = new THREE.MeshBasicMaterial({ color: '#120C1F', fog: false });
+        [[-38, -70, 30, 7], [-8, -85, 26, 5], [22, -75, 34, 8.5], [52, -90, 30, 6]].forEach(([x, z, w, h]) => {
+          const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), hillMat);
+          hill.scale.set(w, h, 8); hill.position.set(x, -0.5, z);
+          scene.add(hill);
+        });
+        // Claude
+        for (let f = 0; f < 4; f++) { frames['b' + f] = gridTexture(claudeGrid(f, false)); frames['f' + f] = gridTexture(claudeGrid(f, true)); }
+        spriteMat = new THREE.MeshBasicMaterial({ map: frames.b0, transparent: true, alphaTest: 0.5, toneMapped: false });
+        sprite = new THREE.Mesh(new THREE.PlaneGeometry(GW * PX, GH * PX), spriteMat);
+        scene.add(sprite);
+        const sc = document.createElement('canvas'); sc.width = sc.height = 64;
+        const sg = sc.getContext('2d'); const gr = sg.createRadialGradient(32, 32, 2, 32, 32, 30);
+        gr.addColorStop(0, 'rgba(5,3,12,0.75)'); gr.addColorStop(1, 'rgba(5,3,12,0)');
+        sg.fillStyle = gr; sg.fillRect(0, 0, 64, 64);
+        shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.45), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }));
+        shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.01;
+        scene.add(shadow);
+        // the pixels Claude breaks into
+        const front = claudeGrid(0, true), cells = [];
+        front.forEach((row, y) => row.forEach((v, x) => { if (v !== null) cells.push([x, y, v]); }));
+        cubes = new THREE.InstancedMesh(new THREE.BoxGeometry(PX, PX, PX), new THREE.MeshBasicMaterial({ toneMapped: false }), cells.length);
+        const col = new THREE.Color();
+        cells.forEach(([x, y, v], i) => {
+          col.set(v === 'eye' ? '#2A1E3A' : CLAUDE[v]).multiplyScalar(1.6);
+          cubes.setColorAt(i, col);
+          cubeData.push({ ox: (x - GW / 2 + 0.5) * PX, oy: (GH / 2 - y - 0.5) * PX, d: Math.hypot(x - GW / 2, y - GH / 2) / 13, spin: (i % 7) * 0.9 });
+        });
+        cubes.visible = false;
+        cubes.frustumCulled = false;
+        scene.add(cubes);
+        // orb, its light trail, and the click sparks
+        orb = makeOrb(); orb.visible = false; scene.add(orb);
+        lid = orb.userData.lid; button = orb.userData.button;
+        trail = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+        trail.frustumCulled = false;
+        scene.add(trail);
+        sparks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.035, 0.035, 0.035), new THREE.MeshBasicMaterial({ color: new THREE.Color('#FF9C7C').multiplyScalar(3), toneMapped: false }), 36);
+        for (let i = 0; i < 36; i++) {
+          const a = i * 2.399, up = 0.5 + (i % 5) * 0.22;
+          sparkData.push(V(Math.cos(a) * (0.5 + (i % 3) * 0.3), up, Math.sin(a) * (0.5 + (i % 3) * 0.3)));
+        }
+        sparks.visible = false; sparks.frustumCulled = false;
+        scene.add(sparks);
+      }
+
+      // ---------- the shot list (seconds)
+      const CL0 = V(0.2, 0, -0.8), CL_HIT_T = 2.5;
+      const claudeAt = (t) => {
+        const u = Math.min(t, CL_HIT_T) / CL_HIT_T;
+        return V(CL0.x + Math.sin(u * 5.2) * 0.45, 0, CL0.z - u * 7.4);
+      };
+      const HIT = claudeAt(CL_HIT_T).add(V(0, 0.4, 0));
+      const HOVER = HIT.clone().add(V(0, 0.7, 0.4));
+      const REST = V(HIT.x, ORB_R, HIT.z + 0.45);
+      const camAt = (t) => {
+        const run = eOut(seg(t, 0, 2.6));
+        const z = 7.2 - run * 3.6, bobK = 1 - seg(t, 2.2, 2.7);
+        return V(Math.sin(t * 4.4) * 0.035 * bobK, 1.58 + Math.abs(Math.sin(t * 8.8)) * 0.05 * bobK, z);
+      };
+      const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), ss = new THREE.Vector3(), pp = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), look = new THREE.Vector3(), tmp = new THREE.Vector3();
+      const dots = el.querySelectorAll('.intro-dots i');
+
+      function frame() {
+        raf = requestAnimationFrame(frame);
+        const t = FREEZE >= 0 ? FREEZE : (performance.now() - t0) / 1000;
+        skyMat.uniforms.uTime.value = t;
+        grass.userData.time.value = t;
+
+        // Claude runs away from us, towards the sun, and glances back once
+        const cp = claudeAt(t);
+        const runFrame = Math.floor(t * 11) % 4;
+        const glance = t > 1.05 && t < 1.45;
+        spriteMat.map = frames[(glance ? 'f' : 'b') + (t < CL_HIT_T ? runFrame : 0)];
+        const hop = t < CL_HIT_T ? Math.abs(Math.sin(t * 17.3)) * 0.05 : 0;
+        sprite.position.set(cp.x, GH * PX / 2 + hop, cp.z);
+        shadow.position.set(cp.x, 0.012, cp.z);
+        // the hit: a white flash, then Claude comes apart into its pixels
+        const flash = seg(t, 2.5, 2.62) * (1 - seg(t, 2.78, 2.86));
+        spriteMat.color.setScalar(0.82 + flash * 5);
+        sprite.visible = t < 2.86;
+        shadow.visible = t < 2.9;
+
+        // camera: chase, a lunge as we throw, then walk up and kneel by the orb
+        const chase = camAt(t);
+        const lunge = Math.sin(seg(t, 1.7, 2.1) * Math.PI) * 0.14;
+        const kneel = eInOut(seg(t, 3.9, 4.75));
+        const kneelPos = V(REST.x + 0.6, 0.6, REST.z + 1.9);
+        const dive = eInOut(seg(t, 6.35, 7.1));
+        const seamDir = V(Math.sin(1.8), 0, Math.cos(1.8));
+        camera.position.copy(chase).add(V(0, -lunge * 0.3, -lunge)).lerp(kneelPos, kneel);
+        look.set(cp.x * 0.6, 0.75, cp.z - 2);
+        if (t > 1.6) look.lerp(t < 2.9 ? HIT : HOVER, eInOut(seg(t, 1.6, 2.6)));
+        look.lerp(REST, kneel);
+        if (dive > 0) {
+          const seamPt = tmp.copy(orb.position).addScaledVector(seamDir, ORB_R);
+          camera.position.lerp(seamPt.clone().addScaledVector(seamDir, 0.25), dive);
+          look.lerp(orb.position, Math.min(1, dive * 1.3));
+        }
+        const zoom = eInOut(seg(t, 2.3, 2.9)) * (1 - eInOut(seg(t, 3.85, 4.5)));
+        camera.fov = 40 - zoom * 19 - dive * 10;
+        camera.updateProjectionMatrix();
+        camera.lookAt(look);
+        camera.rotateZ(Math.sin(t * 4.4) * 0.006 * (1 - kneel) - lunge * 0.05);
+
+        // the throw: a streak of light from just below our eyes
+        orb.visible = t > 1.72;
+        const thr = seg(t, 1.72, 2.5);
+        if (t < 2.5) {
+          const start = chase.clone().add(V(0.28, -0.42, -0.5));
+          orb.position.lerpVectors(start, HIT, eOut(thr));
+          orb.position.y += Math.sin(thr * Math.PI) * 0.75;
+          orb.rotation.set(-t * 18, 0.4, 0.2);
+        } else if (t < 3.95) {
+          const k = eOut(seg(t, 2.5, 2.8));
+          orb.position.lerpVectors(HIT, HOVER, k);
+          orb.rotation.set(-0.5 * k, 0, 0);
+        } else {
+          const f = seg(t, 3.95, 4.35);
+          const b = f < 0.72 ? 1 - eIn(f / 0.72) : Math.sin((f - 0.72) / 0.28 * Math.PI) * 0.08;
+          orb.position.set(REST.x, REST.y + (HOVER.y - REST.y) * b, REST.z + (HOVER.z - REST.z) * b);
+        }
+        if (orb.visible && t < 2.55) { trailPts.push(orb.position.clone()); if (trailPts.length > 22) trailPts.shift(); }
+        else if (trailPts.length) trailPts.shift();
+        if (trailPts.length > 1) {
+          const cols = [];
+          trailPts.forEach((_, i) => { const a = (i / (trailPts.length - 1)) ** 2 * 2.2; cols.push(a * 1.0, a * 0.62, a * 0.48); });
+          trail.geometry.dispose();
+          trail.geometry = new THREE.BufferGeometry().setFromPoints(trailPts);
+          trail.geometry.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+          trail.visible = true;
+        } else trail.visible = false;
+
+        // lid opens towards Claude, the pixels spiral in, the lid snaps shut
+        const open = eOut(seg(t, 2.72, 2.92)) * (1 - eIn(seg(t, 3.72, 3.86)));
+        lid.rotation.x = -1.95 * open;
+        orb.userData.core.visible = open > 0.02;
+        const pull = seg(t, 2.8, 3.75);
+        cubes.visible = t > 2.78 && t < 3.8;
+        if (cubes.visible) {
+          right.setFromMatrixColumn(camera.matrixWorld, 0).setY(0).normalize();
+          const origin = V(cp.x, GH * PX / 2, cp.z);
+          const mouth = orb.position.clone().add(V(0, 0.05, 0.1));
+          cubeData.forEach((c, i) => {
+            const u = eIn(clamp01((pull - c.d * 0.35) / 0.65));
+            pp.copy(origin).addScaledVector(right, c.ox).addScaledVector(up, c.oy);
+            const sw = (1 - u) * u * 1.4;
+            pp.lerp(mouth, u);
+            pp.x += Math.cos(c.spin + u * 9) * sw; pp.z += Math.sin(c.spin + u * 9) * sw; pp.y += Math.sin(u * Math.PI) * 0.35;
+            qq.setFromEuler(new THREE.Euler(u * 6 + c.spin, u * 4, 0));
+            ss.setScalar(Math.max(0.001, 1 - u * 0.85));
+            m4.compose(pp, qq, ss);
+            cubes.setMatrixAt(i, m4);
+          });
+          cubes.instanceMatrix.needsUpdate = true;
+        }
+
+        // three wobbles, the button pulsing with each; then the click
+        let wob = 0, pulse = 0;
+        const W = [4.55, 5.1, 5.65];
+        W.forEach((s, k) => {
+          const w = seg(t, s, s + 0.42);
+          if (w > 0 && w < 1) { wob = Math.sin(w * Math.PI * 2) * 0.38 * (1 - k * 0.15); pulse = Math.sin(w * Math.PI); }
+          if (dots[k]) dots[k].classList.toggle('on', t > s + 0.2);
+        });
+        if (t >= 3.95) orb.rotation.set(-0.5 * (1 - seg(t, 3.95, 4.2)), 0.35, wob);
+        const clicked = t > 6.15;
+        button.material.color.set('#FF8566').multiplyScalar(clicked ? 0.6 : 1.2 + pulse * 3.5);
+        const sp = seg(t, 6.15, 6.9);
+        sparks.visible = sp > 0 && sp < 1;
+        if (sparks.visible) {
+          sparkData.forEach((d, i) => {
+            pp.copy(orb.position).addScaledVector(d, eOut(sp) * 0.9);
+            pp.y -= sp * sp * 0.4;
+            ss.setScalar(Math.max(0.001, 1 - sp));
+            qq.setFromEuler(new THREE.Euler(sp * 8 + i, sp * 5, 0));
+            m4.compose(pp, qq, ss);
+            sparks.setMatrixAt(i, m4);
+          });
+          sparks.instanceMatrix.needsUpdate = true;
+        }
+
+        // lens: focus follows the subject, aberration kicks on the hit and the click
+        const subj = t < 2.9 ? (t < 1.72 ? sprite.position : orb.position) : orb.position;
+        bokeh.uniforms.focus.value = camera.position.distanceTo(subj);
+        bokeh.uniforms.aperture.value = 0.0006 + kneel * 0.0042 * (1 - dive);
+        const kick = Math.max(flash, Math.sin(sp * Math.PI) * (sp < 0.4 ? 1 : 0));
+        grade.uniforms.uCA.value = 0.002 + kick * 0.007;
+        grade.uniforms.uTime.value = t;
+        bloom.strength = 0.55 + flash * 1.4 + Math.sin(pull * Math.PI) * 0.6 + pulse * 0.35;
+
+        composer.render();
+        if (FREEZE < 0 && t > 7.1 && phase === 0) { phase = 1; seam(); }
+      }
+
+      function seam() {
+        el.classList.add('seam');
+        setTimeout(() => el.classList.add('open'), 450);
+        setTimeout(finish, 1350);
+      }
+      function finish() {
+        if (done) return;
+        done = true;
+        cancelAnimationFrame(raf);
+        try { sessionStorage.setItem('introSeen', '1'); } catch (e) {}
+        el.classList.add('gone');
+        document.documentElement.classList.remove('intro-lock');
+        setTimeout(() => { el.remove(); if (renderer) renderer.dispose(); }, 450);
+      }
+      function skip() {
+        if (done || phase) return;
+        phase = 1;
+        cancelAnimationFrame(raf);
+        el.classList.add('seam');
+        setTimeout(() => el.classList.add('open'), 80);
+        setTimeout(finish, 900);
+      }
+
+      async function start() {
+        if (!el || el.classList.contains('intro-off')) return;
+        document.getElementById('intro-skip').addEventListener('click', skip);
+        window.addEventListener('keydown', (e) => { if (e.key === 'Escape') skip(); });
+        const canvas = document.getElementById('intro-canvas');
+        try {
+          renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+          if (!renderer.getContext()) throw new Error('no context');
+        } catch (e) { finish(); return; }
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.0;
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2('#2A1828', 0.03);
+        camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.01, 400);
+        const pm = new THREE.PMREMGenerator(renderer);
+        scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+        scene.environmentIntensity = 0.32;
+        pm.dispose();
+        scene.add(new THREE.HemisphereLight('#6E4E86', '#120C1E', 0.9));
+        const sun = new THREE.DirectionalLight('#FF9A6E', 3.2);
+        sun.position.copy(SUN).multiplyScalar(30).setY(6);
+        sun.castShadow = true;
+        sun.shadow.mapSize.set(1024, 1024);
+        Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 70 });
+        sun.shadow.camera.updateProjectionMatrix();
+        scene.add(sun);
+        const fill = new THREE.DirectionalLight('#9C8CFF', 0.9);
+        fill.position.set(-4, 5, 8);
+        scene.add(fill);
+        build();
+
+        composer = new EffectComposer(renderer);
+        composer.addPass(new RenderPass(scene, camera));
+        bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.6, 0.92);
+        composer.addPass(bloom);
+        bokeh = new BokehPass(scene, camera, { focus: 6, aperture: 0.0006, maxblur: 0.009 });
+        composer.addPass(bokeh);
+        composer.addPass(new OutputPass());
+        grade = new ShaderPass({
+          uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uCA: { value: 0.0025 } },
+          vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+          fragmentShader: `
+            uniform sampler2D tDiffuse; uniform float uTime; uniform float uCA; varying vec2 vUv;
+            float rnd(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+            void main(){
+              vec2 c = vUv - 0.5; float d = length(c);
+              vec2 off = c * uCA * (0.4 + d * 2.0);
+              vec3 col = vec3(texture2D(tDiffuse, vUv + off).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - off).b);
+              col *= mix(1.0, smoothstep(0.95, 0.28, d), 0.55);
+              col += (rnd(vUv * 900.0 + fract(uTime * 7.0)) - 0.5) * 0.045;
+              gl_FragColor = vec4(col, 1.0);
+            }`
+        });
+        composer.addPass(grade);
+        const resize = () => {
+          renderer.setSize(innerWidth, innerHeight, false);
+          composer.setSize(innerWidth, innerHeight);
+          camera.aspect = innerWidth / innerHeight;
+          camera.updateProjectionMatrix();
+        };
+        resize();
+        window.addEventListener('resize', resize);
+        el.classList.add('live');
+        t0 = performance.now();
+        frame();
+        if (FREEZE < 0) setTimeout(() => { if (!done && !phase) skip(); }, 14000);
+      }
+      return { start };
+    })();
+    Intro.start();
+
   (function () {
     'use strict';
 
