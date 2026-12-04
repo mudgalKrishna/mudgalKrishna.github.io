@@ -71,7 +71,7 @@
               ${meta.draft ? '<span class="draft-stamp">Draft · only visible locally</span>' : ''}</div>
             <h1>${esc(meta.title)}</h1>
             ${meta.summary ? `<p class="lede">${esc(meta.summary)}</p>` : ''}
-            <div class="meta-row"><span>Krishna Mudgal</span>${meta.date ? `<span>${esc(meta.date)}</span>` : ''}<span>${minutes} min read</span></div>
+            <div class="meta-row"><span>Krishna Mudgal</span>${meta.date ? `<span>${esc(meta.date)}</span>` : ''}<span>${minutes} min read</span>${meta.substack ? `<a href="${esc(meta.substack)}" target="_blank" rel="noopener">Also on Substack ↗</a>` : ''}</div>
             ${meta.cover ? `<figure class="post-cover"><img src="../${esc(meta.cover)}" alt=""></figure>` : ''}
           </div>
         </div>

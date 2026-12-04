@@ -1561,6 +1561,7 @@
       linkedin: 'https://www.linkedin.com/in/krishnamudgal2007/',
       huggingface: 'https://huggingface.co/KM2007',
       x: 'https://x.com/KrishnaMudgal',
+      substack: 'https://mudgalkrishna.substack.com/',
       resume: '' // e.g. 'krishna-mudgal-resume.pdf' (put the file next to index.html)
     };
 
@@ -1903,7 +1904,7 @@ for step in range(max_steps):
           ['MAL', 'memory as layer: the memory module is a layer in the stack']
         ],
         tags: ['PyTorch', 'Memory-augmented LMs', 'Ablations'],
-        links: [ { label: 'GitHub', href: '' } ]
+        links: [ { label: 'GitHub', href: 'https://github.com/mudgalKrishna/TITANS-for-HEP' }, { label: 'Write-up', href: 'blog/titans-long-context-memory.html' } ]
       },
       {
         year: '2026', title: 'Agent Autopsy', viz: 'autopsy', sub: 'Causal failure analysis for LLM agents',
@@ -1958,7 +1959,7 @@ for step in range(max_steps):
     const $ = (s, el) => (el || document).querySelector(s);
     const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const linkBtns = (links) => (links || []).filter(l => l.href).map(l =>
-      `<a class="chip-link" href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join('');
+      `<a class="chip-link" href="${esc(l.href)}"${/^https?:/.test(l.href) ? ' target="_blank" rel="noopener"' : ''}>${esc(l.label)} ${/^https?:/.test(l.href) ? '↗' : '→'}</a>`).join('');
 
     function renderLinks(el) {
       const items = [
@@ -1967,6 +1968,7 @@ for step in range(max_steps):
         { label: 'LinkedIn', href: LINKS.linkedin },
         { label: 'Hugging Face', href: LINKS.huggingface },
         { label: 'X', href: LINKS.x },
+        { label: 'Substack', href: LINKS.substack },
         { label: 'Resume', href: LINKS.resume }
       ];
       el.innerHTML = items.filter(i => i.href).map(i =>

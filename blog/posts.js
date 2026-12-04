@@ -11,7 +11,18 @@
 //   lesson   optional id of a lesson in the 3D transformer (tokens, embedding, attention, ffn, …)
 //   cover    optional image path, relative to the site root, e.g. 'images/titans-loss.png'
 //   draft    true keeps a post off the live site; it still shows when you open the files locally
+//   substack optional link to the same post on Substack
 window.BLOG_POSTS = [
+  {
+    slug: 'titans-long-context-memory',
+    title: 'Can AI Remember Over 2 Million Tokens? The Problem with Long-Context Memory',
+    date: 'May 2026',
+    minutes: 11,
+    tags: ['titans', 'memory', 'long-context', 'pytorch'],
+    summary: "Why attention can't hold a long context, how Google's Titans learns to memorize at test time, and the whole architecture (LMM, MAC, MAG, MAL) built from scratch in PyTorch.",
+    lesson: 'attention',
+    substack: 'https://mudgalkrishna.substack.com/p/can-ai-remember-over-2-million-tokens'
+  },
   {
     slug: 'how-this-blog-works',
     title: 'What a post on this blog can hold',

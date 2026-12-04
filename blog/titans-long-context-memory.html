@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Can AI Remember Over 2 Million Tokens? · Krishna Mudgal</title>
+  <meta name="description" content="Why attention struggles with long context, how Google's Titans learns to memorize at test time, and the whole architecture (LMM, MAC, MAG, MAL) built from scratch in PyTorch.">
+  <link rel="canonical" href="https://mudgalkrishna.substack.com/p/can-ai-remember-over-2-million-tokens">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=IBM+Plex+Mono:wght@400;500;600&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/base.css">
+  <link rel="stylesheet" href="../assets/blog.css">
+</head>
+<body data-slug="titans-long-context-memory">
+<script type="text/markdown" id="post-md">
+Transformers are amazing at understanding language, but they have a fundamental flaw. When you give them a long document, a whole book, or millions of lines of code, they struggle. The reason is simple: attention, the core mechanism that makes Transformers so powerful, has a quadratic cost. Double the context length, and you quadruple the computation. This means most models are limited to a small window of a few thousand tokens. They constantly forget what happened earlier. Recurrent models like RNNs or LSTMs try to solve this by compressing everything into a single hidden state, but that is like trying to summarize an entire library into one sentence. Information gets lost. So we have a clear problem: how do we build a model that can attend to the present with precision while also remembering important information from the very distant past without blowing up memory or speed?
+
+This is exactly what the new paper "[Titans: Learning to Memorize at Test Time](https://arxiv.org/abs/2501.00663)" from Google Research tackles. In this blog post, we will first break down how this paper tackle down the core problem of long-context memory, then implement the Titans architecture from scratch, covering its four variants: Memory as a Context, Memory as a Gate, and Memory as a Layer and this papers heart LMM.
+
+## How the Paper Solved This Problem
+
+The paper introduces a new type of memory called a neural long term memory module. Instead of compressing history into a tiny vector like old RNNs or storing everything like Transformers it learns to memorize at test time. Think of it like a smart human that decides what to write down what to forget and how to retrieve it later.
+
+The whole architecture they call it Titans and it has three kinds of memory working together:
+
+- **Short term memory.** First is the short term memory which is just a sliding window attention. It focuses on the current few tokens and captures precise relationships.
+- **Long term memory.** Second is the long term memory which is a deep neural network that learns online as it reads tokens. Its job is to remember important things from very far back.
+- **Persistent memory.** Third is persistent memory which is just a set of learnable tokens that never change with the input. They store general knowledge about the task like how language works.
+
+### How the Long Term Memory Learns
+
+The key idea is surprise. Humans remember events that are unexpected. The paper defines surprise as the gradient of a loss function with respect to the memory. If the input is very different from what the memory expected the gradient is large and the memory updates a lot.
+
+For an input token $x_t$ the model projects it into a key $\mathbf{k}_t$ and a value $\mathbf{v}_t$ using two linear layers
+
+$$
+\mathbf{k}_t = x_t W_K, \qquad \mathbf{v}_t = x_t W_V
+$$
+
+The memory $\mathcal{M}$ at time $t-1$ is a neural network. The loss function measures how well the memory predicts $\mathbf{v}_t$ from $\mathbf{k}_t$
+
+$$
+\ell(\mathcal{M}_{t-1}; x_t) = \left\lVert \mathcal{M}_{t-1}(\mathbf{k}_t) - \mathbf{v}_t \right\rVert_2^2
+$$
+
+This is an associative memory loss. The memory tries to store the key value association.
+
+Now the update rule is not just simple gradient descent. The paper uses momentum because a single surprising moment might make the memory remember a whole sequence not just that moment. They define a surprise variable $S_t$ that carries past surprise forward
+
+$$
+S_t = \eta_t S_{t-1} - \theta_t \, \nabla \ell(\mathcal{M}_{t-1}; x_t)
+$$
+
+Here $\eta_t$ is a data dependent decay that controls how much past surprise matters. $\theta_t$ controls how much new surprise to add. Then the memory update becomes
+
+$$
+\mathcal{M}_t = \mathcal{M}_{t-1} + S_t
+$$
+
+But this would cause memory to grow without bound. So they add a forgetting mechanism
+
+$$
+\mathcal{M}_t = (1 - \alpha_t)\,\mathcal{M}_{t-1} + S_t
+$$
+
+The $\alpha_t$ is a gate between 0 and 1. If $\alpha_t$ is near 0 the memory keeps almost everything. If near 1 it forgets almost everything. This is like weight decay in online learning.
+
+### Making the Memory Deep
+
+Most previous models like [DeltaNet](https://arxiv.org/pdf/2406.06484) or [Mamba2](https://arxiv.org/pdf/2405.21060) use a linear matrix as memory. But the paper argues that a matrix is too simple for long history. So they use a multilayer perceptron with $L_\mathcal{M}$ layers as the memory. This makes the memory nonlinear and much more expressive. A two layer MLP can approximate complex functions while a linear matrix cannot.
+
+### Parallelizing the Training
+
+Recurrent models are usually slow to train because they process one token at a time. The paper shows that their memory update can be written using matrix multiplications and parallel scans. They split the sequence into chunks of size $b$. Inside each chunk the recurrence becomes linear and can use fast associative scan. Between chunks the update is nonlinear but the chunk size is small so it is still efficient.
+
+For a linear memory the gradient sum over a chunk becomes
+
+$$
+\nabla \ell(W_0; x_t) = (W_0 x_t - x_t)\,x_t^{\top} \;\Rightarrow\; \sum_{i=1}^{b} \theta_i \frac{\beta_b}{\beta_i} \nabla \ell(W_0; x_i) = \Theta_b \mathbf{B}_b (W_0 X - X) X^{\top}
+$$
+
+which is just matrix multiplication. For the momentum term they solve a linear recurrence with input dependent coefficients again using parallel scan.
+
+### The Three Architectures: MAC, MAG and MAL
+
+Now that we have the neural memory how do we combine it with attention? The paper gives three ways.
+
+#### Memory as a Context (MAC)
+
+Here the model splits the input into fixed length segments. For each segment it first queries the long term memory to get relevant past information. Then it concatenates three things: persistent memory tokens, the retrieved memory output and the current segment. This whole sequence goes into a full causal attention. The attention decides what to store back into the memory. At test time the memory still updates its weights.
+
+#### Memory as a Gate (MAG)
+
+This is different. The input goes into two parallel branches. One branch is a sliding window attention which acts as precise short term memory. The other branch is the neural memory which processes the entire sequence. Their outputs are combined using a gating mechanism usually a learned weighted sum followed by a nonlinearity like sigmoid. No segmentation is used.
+
+#### Memory as a Layer (MAL)
+
+This is the simplest. The memory is just a layer placed before the attention. The input first goes through the neural memory which compresses the entire history. Then the output goes into a sliding window attention. They are stacked sequentially not in parallel.
+
+![The four Titans designs: LMM, MAC, MAG and MAL](img/titans/titans-architectures.jpg "Fig. 1. The neural memory on its own (LMM) and the three ways of combining it with attention: as context (MAC), as a gate (MAG) and as a layer (MAL).")
+
+## Experimental Results
+
+### Language Modeling and Reasoning
+
+Titans beats almost every modern model including Transformers, Mamba, Mamba2, DeltaNet, Gated DeltaNet and TTT. For the 760M parameter model Titans MAC achieved the best perplexity on Wikitext at 19.93 while Gated DeltaNet H2 scored 19.88 and Samba scored 20.63. Lower is better. On reasoning tasks like HellaSwag and ARC Titans MAC scored 70.46 and 49.01 accuracy beating all baselines.
+
+### Needle in a Haystack
+
+This test hides one fact, the needle, inside a long irrelevant text, the haystack. At sequence length 16K tokens most models fail. Mamba2 dropped to 5.4 accuracy. DeltaNet dropped to 5.4. TTT dropped to 0.0. But Titans LMM scored 80.6 and Titans MAC scored 95.2. That is huge. Titans actually finds the needle.
+
+### BABILong Benchmark
+
+This is harder. The model must reason across facts scattered in extremely long documents. In few shot setting Titans MAC with much fewer parameters outperformed GPT4, Llama3.1 8B and RecurrentGemma 9B. In fine tuning setting Titans beat even GPT4 and Llama3.1 70B. A small model beating giants like that is impressive.
+
+### Time Series Forecasting
+
+On ETT, ECL, Traffic and Weather datasets Titans neural memory module replaced Mamba inside Simba framework. It outperformed iTransformer, PatchTST, TimesNet and all linear models. Lower mean squared error across all datasets.
+
+### DNA Modeling
+
+On GenomicsBenchmarks Titans LMM scored 75.2 accuracy on Enhancer task and 89.6 on Human Regulatory. It matched or beat HyenaDNA and DNABERT showing the memory works beyond language.
+
+### Efficiency and Scalability
+
+Titans scales linearly with sequence length. At 2 million tokens it still runs. Mamba2 and Gated DeltaNet are slightly faster due to optimized kernels but Titans MAC is competitive because FlashAttention is highly optimized. The deep memory depth adds some slowdown but improves accuracy.
+
+![Needle-in-a-haystack table and BABILong accuracy curves from the Titans paper](img/titans/titans-results.jpg "Fig. 2. Needle in a haystack (S-NIAH) accuracy up to 16K tokens, and BABILong accuracy against sequence length in the few-shot and fine-tuning setups. From the Titans paper.")
+
+## So Building the whole Architecture from Scratch
+
+![Overview of the implementation: chunked encoder, shared building blocks and the four Titans variants](img/titans/titans-implementation.jpg "Fig. 3. The implementation at a glance. Generated with Gemini for explanation only, so please ignore the typos.")
+
+### Neural Long-Term Memory (LTM) Module
+
+```python
+class NeuralLTM(nn.Module):
+    def __init__(self, cfg):
+        super().__init__()
+        dim = cfg['dim']
+        self.cfg      = cfg
+        self.proj_k   = nn.Linear(dim, dim, bias=False)
+        self.proj_v   = nn.Linear(dim, dim, bias=False)
+        self.proj_q   = nn.Linear(dim, dim, bias=False)
+        self.proj_out = nn.Linear(dim, dim, bias=False)
+        self.memory   = MemoryMLP(dim, cfg['num_memory_layers'],
+                                   cfg['memory_hidden_mult'], cfg['init_std'])
+        self.gate_decay = nn.Sequential(nn.Linear(dim, dim), nn.Sigmoid())
+        self.gate_lr    = nn.Sequential(nn.Linear(dim, dim), nn.Sigmoid())
+        self.gate_mom   = nn.Sequential(nn.Linear(dim, dim), nn.Sigmoid())
+        for m in [self.proj_k, self.proj_v, self.proj_q, self.proj_out]:
+            nn.init.normal_(m.weight, std=cfg['init_std'])
+
+    def init_state(self, device):
+        return {'weights':  [w.clone().to(device) for w in self.memory.get_weights()],
+                'momentum': [torch.zeros_like(w).to(device) for w in self.memory.get_weights()]}
+
+    def retrieve(self, x, state):
+        self.memory.set_weights(state['weights'])
+        q = F.normalize(F.silu(self.proj_q(x)), p=2, dim=-1)
+        return self.proj_out(self.memory(q))
+
+    def forward(self, x, state):
+        self.memory.set_weights(state['weights'])
+        k = F.normalize(F.silu(self.proj_k(x)), p=2, dim=-1)
+        v = F.silu(self.proj_v(x))
+        q = F.normalize(F.silu(self.proj_q(x)), p=2, dim=-1)
+        retrieved = self.memory(q)
+        xm    = x.mean(1, keepdim=True)
+        alpha = self.gate_decay(xm).mean() * self.cfg['memory_decay']
+        theta = self.gate_lr(xm).mean()    * self.cfg['memory_lr']
+        eta   = self.gate_mom(xm).mean()   * self.cfg['memory_momentum']
+        with torch.enable_grad():
+            for p in self.memory.parameters(): p.requires_grad_(True)
+            loss  = self.memory.compute_loss(k.detach(), v.detach())
+            grads = torch.autograd.grad(loss, list(self.memory.parameters()),
+                                        create_graph=False, allow_unused=True)
+            for p in self.memory.parameters(): p.requires_grad_(False)
+        grads     = [g if g is not None else torch.zeros_like(p)
+                     for g, p in zip(grads, self.memory.parameters())]
+        new_mom   = [eta*m - theta*g for m, g in zip(state['momentum'], grads)]
+        new_wts   = [(1-alpha)*w + s for w, s in zip(state['weights'], new_mom)]
+        new_state = {'weights':  [w.detach() for w in new_wts],
+                     'momentum': [m.detach() for m in new_mom]}
+        return self.proj_out(retrieved), new_state
+```
+
+### Persistent Memory
+
+```python
+class PersistentMemory(nn.Module):
+    def __init__(self, n, dim, std=0.02):
+        super().__init__()
+        self.tokens = nn.Parameter(torch.randn(n, dim) * std) if n > 0 else None
+    def forward(self, B):
+        return self.tokens.unsqueeze(0).expand(B, -1, -1) if self.tokens is not None else None
+```
+
+### LMM: Long-term Memory Module
+
+```python
+class LMMBlock(nn.Module):
+    def __init__(self, cfg):
+        super().__init__()
+        dim = cfg['dim']
+        self.memory = NeuralLTM(cfg)
+        self.ffn    = FFN(dim, cfg['ffn_dim'], cfg['dropout'])
+        self.norm1  = RMSNorm(dim)
+        self.norm2  = RMSNorm(dim)
+        self.router = MiRASRouter(dim, cfg['miras_router_dim'])
+        self.drop   = nn.Dropout(cfg['dropout'])
+
+    def forward(self, x, state=None):
+        if state is None: state = self.memory.init_state(x.device)
+        mem_out, ns = self.memory(self.norm1(x), state)
+        y   = x + self.drop(self.router(x, mem_out, x))
+        out = y + self.drop(self.ffn(self.norm2(y)))
+        return out, ns
+```
+
+### MAC: Memory as Context
+
+```python
+class MACBlock(nn.Module):
+    def __init__(self, cfg):
+        super().__init__()
+        dim = cfg['dim']
+        self.memory     = NeuralLTM(cfg)
+        self.persistent = PersistentMemory(cfg['num_persistent_tokens'], dim, cfg['init_std'])
+        self.attn       = CausalMHA(cfg)
+        self.ffn        = FFN(dim, cfg['ffn_dim'], cfg['dropout'])
+        self.norm1      = RMSNorm(dim)
+        self.norm2      = RMSNorm(dim)
+        self.norm_mem   = RMSNorm(dim)
+        self.router     = MiRASRouter(dim, cfg['miras_router_dim'])
+        self.drop       = nn.Dropout(cfg['dropout'])
+
+    def forward(self, x, state=None):
+        B = x.shape[0]
+        if state is None: state = self.memory.init_state(x.device)
+        h_t    = self.memory.retrieve(x, state)
+        h_n    = self.norm_mem(h_t)
+        p      = self.persistent(B)
+        prefix = torch.cat([p, h_n], dim=1) if p is not None else h_n
+        attn_out = self.attn(self.norm1(x), extra_prefix=prefix)
+        y      = x + self.drop(self.router(x, h_n[:, :x.shape[1]], attn_out))
+        _, ns  = self.memory(y, state=state)
+        out    = y + self.drop(self.ffn(self.norm2(y)))
+        return out, ns
+```
+
+### MAG: Memory as Gate
+
+```python
+class MAGBlock(nn.Module):
+    def __init__(self, cfg):
+        super().__init__()
+        dim = cfg['dim']
+        self.memory   = NeuralLTM(cfg)
+        self.attn     = SlidingWindowMHA(cfg)
+        self.ffn      = FFN(dim, cfg['ffn_dim'], cfg['dropout'])
+        self.norm1    = RMSNorm(dim)
+        self.norm2    = RMSNorm(dim)
+        self.norm_mem = RMSNorm(dim)
+        self.router   = MiRASRouter(dim, cfg['miras_router_dim'])
+        self.drop     = nn.Dropout(cfg['dropout'])
+
+    def forward(self, x, state=None):
+        if state is None: state = self.memory.init_state(x.device)
+        attn_out        = self.attn(self.norm1(x))
+        mem_out, ns     = self.memory(x, state)
+        mem_out         = self.norm_mem(mem_out)
+        y   = x + self.drop(self.router(x, mem_out, attn_out))
+        out = y + self.drop(self.ffn(self.norm2(y)))
+        return out, ns
+```
+
+### MAL: Memory as Layer
+
+```python
+class MALBlock(nn.Module):
+    def __init__(self, cfg):
+        super().__init__()
+        dim = cfg['dim']
+        self.memory   = NeuralLTM(cfg)
+        self.attn     = SlidingWindowMHA(cfg)
+        self.ffn      = FFN(dim, cfg['ffn_dim'], cfg['dropout'])
+        self.norm1    = RMSNorm(dim)
+        self.norm2    = RMSNorm(dim)
+        self.norm_mem = RMSNorm(dim)
+        self.router   = MiRASRouter(dim, cfg['miras_router_dim'])
+        self.drop     = nn.Dropout(cfg['dropout'])
+
+    def forward(self, x, state=None):
+        if state is None: state = self.memory.init_state(x.device)
+        mem_out, ns = self.memory(x, state)
+        x_hat = x + self.drop(self.router(x, self.norm_mem(mem_out), x))
+        y   = x_hat + self.drop(self.attn(self.norm1(x_hat)))
+        out = y + self.drop(self.ffn(self.norm2(y)))
+        return out, ns
+```
+
+### Limitations and Future Directions
+
+No architecture is perfect. Titans also has some shortcomings.
+
+- **Training speed.** Deeper memory modules slow down training compared to Mamba2 or Gated DeltaNet due to the overhead of gradient-based updates.
+- **Hyperparameter sensitivity.** The forget gate $\alpha$, learning rate $\theta$, and momentum decay $\eta$ need careful tuning. The paper uses input-dependent gates but that adds complexity.
+- **Memory depth trade-off.** More layers improve accuracy but reduce throughput. Finding the optimal depth is task-specific.
+- **No open-source code yet.** The authors promise to release code but at the time of writing it is not available but no worries I have implemented this whole paper on HEP equations the link to the repo is at the end of the blog.
+- **Long context only at inference.** Training still uses fixed 4K context. Scaling training to millions of tokens remains expensive.
+
+What can be researched next?
+
+- **Adaptive memory depth.** Dynamically decide how many MLP layers to use per token.
+- **Hardware-aware kernels.** Optimize the momentum and forget gate computation for GPUs/TPUs.
+- **Memory compression.** Combine Titans with external retrieval to store even longer history.
+- **Multi-modal memory.** Extend beyond text to video, audio, and genomics where long-range dependencies matter.
+- **Test-time adaptation.** Explore how memory updates can adapt to distribution shifts without retraining.
+
+## Final Conclusion
+
+Titans changes how we think about memory in sequence models. Instead of compressing the past into a tiny vector or keeping everything in an expensive attention window, it learns to memorize at test time using a deep neural network with momentum and a forget gate. The results speak for themselves: better perplexity, accurate retrieval from 2M tokens, and competitive performance on DNA and time series.
+
+The three architectures (MAC, MAG, MAL) give us flexibility. Use MAC for extreme long context, MAG for balanced trade-offs, and MAL for simple hybrid stacking. The shared building blocks and chunked encoder make implementation practical.
+
+If you are building a model that needs to remember far back without blowing up memory, Titans is now on your radar. And with the code structure we built in this blog, you can start experimenting today.
+
+That wraps up our deep dive into Titans. Happy coding and may your models never forget.
+
+> **Note**
+> The full implementation is on GitHub: [mudgalKrishna/TITANS-for-HEP](https://github.com/mudgalKrishna/TITANS-for-HEP).
+
+> **Aside**
+> This post first appeared on [my Substack](https://mudgalkrishna.substack.com/p/can-ai-remember-over-2-million-tokens). [Subscribe there](https://mudgalkrishna.substack.com/subscribe) to get new posts by email.
+</script>
+<script src="posts.js"></script>
+<script src="../assets/post.js"></script>
+</body>
+</html>

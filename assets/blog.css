@@ -201,3 +201,37 @@
 }
 
 .hero-links { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- Dusk sky: the same peach-to-violet as the home page's 3D scenes ---------- */
+/* The sky stays put behind the page; everything you read sits on cream printed sheets. */
+html { background: #9475A6; }
+body { background: linear-gradient(180deg, #F2B48A 0%, #E89C86 30%, #C38A9C 62%, #9475A6 100%) fixed; }
+.site-header { background: rgba(247, 238, 230, 0.86); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+footer { background: var(--paper); }
+
+/* index: the desk floats in the open sky */
+.desk-intro { background: transparent; border-right-color: rgba(35, 27, 59, 0.35); }
+.desk-intro .label { color: var(--ink-2); }
+.desk-stage { background: transparent; }
+.desk-hero { border-bottom-color: rgba(35, 27, 59, 0.35); }
+#list-count { color: var(--ink); }
+.post-index { border: 1px solid var(--ink); background: var(--card); box-shadow: 6px 6px 0 var(--ink); }
+.post-item { padding: 26px 24px; }
+.post-item:last-child { border-bottom: none; }
+.post-item:hover { background: var(--paper); padding-left: 32px; padding-right: 24px; }
+.empty-list { background: var(--card); border: 1px solid var(--ink); padding: 32px 24px; }
+
+/* post pages */
+.post-hero { border-bottom-color: rgba(35, 27, 59, 0.35); }
+.post-hero .crumbs, .post-hero .crumbs a { color: var(--ink-2); }
+.post-hero .meta-row a { padding: 7px 12px; font-family: var(--mono); font-size: 12px; border-left: 1px solid var(--ink); text-decoration: none; background: var(--coral); color: #1B1430; font-weight: 600; }
+.post-hero .meta-row a:hover { background: var(--ink); color: var(--card); }
+.post-layout { grid-template-columns: 220px minmax(0, 800px); }
+.prose { background: var(--card); border: 1px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); padding: clamp(22px, 4.5vw, 56px); }
+.prose hr::after { background: var(--card); }
+.toc { background: var(--card); border: 1px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); padding: 16px 14px 14px; }
+.pn > a, .pn > span { background: var(--card); }
+.pn a:hover { background: var(--paper); }
+.pn { box-shadow: 5px 5px 0 var(--ink); }
+@media (max-width: 1000px) { .toc { box-shadow: none; } }
+@media (max-width: 640px) { .prose { box-shadow: 4px 4px 0 var(--ink); } }
